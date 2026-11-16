@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { config } from 'dotenv';
 // O .env vive na raiz do monorepo (C:\dev\connecta\.env).
 // override: o .env manda sempre, mesmo que o terminal tenha variáveis antigas.
+// Nunca partilhar o conteúdo do .env (palavra-passe da base de dados e chave de cifragem).
 config({ path: resolve(__dirname, '../../../.env'), quiet: true, override: true });
 
 import { NestFactory } from '@nestjs/core';
