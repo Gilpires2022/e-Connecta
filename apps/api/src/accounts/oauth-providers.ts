@@ -1,4 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
+import { statSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { config } from 'dotenv';
 
 /** Tokens OAuth guardados (cifrados) em EmailAccount.credentials. */
 export interface OAuthTokens {
@@ -20,7 +23,20 @@ interface ProviderConfig {
   extraAuthParams: Record<string, string>;
 }
 
+// Volta a ler o .env quando ele muda, para que chaves novas (pnpm chaves) funcionem sem reiniciar.
+const ENV_PATH = resolve(__dirname, '../../../../.env');
+let envMtime = 0;
+
 function env(name: string): string {
+  try {
+    const mtime = statSync(ENV_PATH).mtimeMs;
+    if (mtime !== envMtime) {
+      envMtime = mtime;
+      config({ path: ENV_PATH, override: true, quiet: true });
+    }
+  } catch {
+    // Sem .env legível: usa o que já estiver carregado.
+  }
   return (process.env[name] ?? '').trim();
 }
 
