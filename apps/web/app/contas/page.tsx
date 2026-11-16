@@ -35,9 +35,15 @@ interface AccountsResponse {
  * Fornecedores confirmados pelos registos MX: Hotmail = Outlook.com, IPBeja = Microsoft 365,
  * Gmail = Google, Grupo Lampreia = alojamento cPanel (IMAP/SMTP).
  */
-const EXPECTED: { address: string; provider: Provider; label: string }[] = [
+const EXPECTED: { address: string; provider: Provider; label: string; note?: string }[] = [
   { address: 'gilpires@hotmail.com', provider: 'microsoft', label: 'Hotmail' },
-  { address: '27817@stu.ipbeja.pt', provider: 'microsoft', label: 'IPBeja' },
+  {
+    address: '27817@stu.ipbeja.pt',
+    provider: 'microsoft',
+    label: 'IPBeja',
+    // O IPBeja exige aprovação de administrador; por agora o e-mail é reencaminhado (2026-11-16).
+    note: 'Reencaminhado para o Hotmail (aguarda aprovação do IPBeja para ligação direta)',
+  },
   { address: 'gil.tangara@gmail.com', provider: 'google', label: 'Gmail' },
   { address: 'gilberto.pires@grupolampreia.com', provider: 'imap', label: 'Grupo Lampreia' },
 ];
@@ -123,7 +129,13 @@ function Contas() {
                   <div className="muted">{e.address}</div>
                   <div className="muted small">
                     {PROVIDER_LABEL[e.provider]}
-                    {a ? (a.status === 'connected' ? ' · Ligada' : ' · Com erro') : ' · Por ligar'}
+                    {a
+                      ? a.status === 'connected'
+                        ? ' · Ligada'
+                        : ' · Com erro'
+                      : e.note
+                        ? ` · ${e.note}`
+                        : ' · Por ligar'}
                   </div>
                   {a?.lastError && <div className="error small">{a.lastError}</div>}
                 </div>
