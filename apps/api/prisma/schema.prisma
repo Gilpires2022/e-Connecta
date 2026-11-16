@@ -1,8 +1,10 @@
 // Modelo de dados do Connecta (documento geral, secção 14).
-// Fase 1: utilizadores e sessões. As tabelas de e-mail chegam na Fase 2.
+// Fase 1: utilizadores e sessões. Fase 2: contas de e-mail.
 
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client-js"
+  // Motor 100% JavaScript (via @prisma/adapter-pg): sem ficheiro .dll bloqueado no Windows.
+  engineType = "client"
 }
 
 datasource db {
@@ -11,13 +13,15 @@ datasource db {
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  email        String    @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  sessions     Session[]
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  name          String
+  passwordHash  String
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  sessions      Session[]
+  emailAccounts EmailAccount[]
+  oauthStates   OAuthState[]
 }
 
 /// Sessão de login. Guardamos só o hash do token; o token fica no cookie do browser.
@@ -32,4 +36,50 @@ model Session {
   userAgent  String?
 
   @@index([userId])
+}
+
+enum EmailProvider {
+  google
+  microsoft
+  imap
+}
+
+enum AccountStatus {
+  connected
+  error
+}
+
+/// Uma conta de e-mail ligada ao Connecta (secção 4).
+model EmailAccount {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @db.Uuid
+  user          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider      EmailProvider
+  address       String
+  displayName   String?
+  /// Senhas IMAP/SMTP ou tokens OAuth, cifrados com AES-256-GCM (nunca em texto simples).
+  credentials   String
+  imapHost      String?
+  imapPort      Int?
+  smtpHost      String?
+  smtpPort      Int?
+  /// 'ssl-tls' (porta 465) ou 'starttls' (porta 587).
+  smtpSecurity  String?
+  status        AccountStatus @default(connected)
+  lastError     String?
+  lastCheckedAt DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  @@unique([userId, address])
+}
+
+/// Pedido OAuth em curso (proteção contra pedidos forjados). Válido por 10 minutos.
+model OAuthState {
+  state     String        @id
+  userId    String        @db.Uuid
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  EmailProvider
+  verifier  String
+  createdAt DateTime      @default(now())
 }

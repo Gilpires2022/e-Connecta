@@ -1,39 +1,13 @@
 'use client';
 
 import { MODULES } from '@connecta/shared';
+import Link from 'next/link';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
-
-interface User {
-  id: string;
-  email: string;
-  name: string;
-}
+import { api, User } from './lib/api';
+import { Brand } from './lib/shell';
 
 type Screen = 'loading' | 'offline' | 'setup' | 'login' | 'home';
 
-async function api<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
-    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    credentials: 'same-origin',
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const msg = typeof data?.message === 'string' ? data.message : 'Algo correu mal. Tente de novo.';
-    throw new Error(msg);
-  }
-  return data as T;
-}
-
-function Brand() {
-  return (
-    <div className="brand">
-      <div className="brand-mark" aria-hidden />
-      <span className="brand-name">Connecta</span>
-    </div>
-  );
-}
 
 export default function Page() {
   const [screen, setScreen] = useState<Screen>('loading');
@@ -171,7 +145,10 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
       <header className="topbar">
         <Brand />
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <span style={{ color: 'var(--muted)', fontSize: 14 }}>{user.email}</span>
+          <Link href="/contas" className="navlink">
+            Contas
+          </Link>
+          <span className="who">{user.email}</span>
           <button className="secondary" onClick={logout}>
             Sair
           </button>
@@ -180,6 +157,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
       <main className="home">
         <h1>Olá, {user.name.split(' ')[0]}!</h1>
         <p className="lead">A sua conta está pronta. O próximo passo é ligar as contas de e-mail.</p>
+        <Link href="/contas" className="small-primary">
+          Ligar contas de e-mail
+        </Link>
         <div className="modules">
           {MODULES.map((m) => (
             <div key={m.id} className="module">

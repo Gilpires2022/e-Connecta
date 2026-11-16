@@ -1,0 +1,51 @@
+'use client';
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ReactNode, useEffect, useState } from 'react';
+import { api, User } from './api';
+
+export function Brand() {
+  return (
+    <Link href="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
+      <div className="brand-mark" aria-hidden />
+      <span className="brand-name">Connecta</span>
+    </Link>
+  );
+}
+
+/** Moldura das páginas internas: confirma a sessão e mostra a barra de topo. */
+export function Shell({ children }: { children: (user: User) => ReactNode }) {
+  const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    api<{ user: User | null }>('/auth/status')
+      .then((s) => (s.user ? setUser(s.user) : router.replace('/')))
+      .catch(() => router.replace('/'));
+  }, [router]);
+
+  async function logout() {
+    await api('/auth/logout', {}).catch(() => undefined);
+    router.replace('/');
+  }
+
+  if (!user) return <div className="center">A carregar…</div>;
+  return (
+    <>
+      <header className="topbar">
+        <Brand />
+        <nav style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Link href="/contas" className="navlink">
+            Contas
+          </Link>
+          <span className="who">{user.email}</span>
+          <button className="secondary" onClick={logout}>
+            Sair
+          </button>
+        </nav>
+      </header>
+      <main className="home">{children(user)}</main>
+    </>
+  );
+}
