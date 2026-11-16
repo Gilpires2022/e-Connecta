@@ -1,0 +1,4 @@
+{
+  "extends": "@connecta/config/typescript/nestjs.json",
+  "include": ["src"]
+}

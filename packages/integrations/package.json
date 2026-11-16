@@ -1,0 +1,28 @@
+{
+  "name": "@connecta/integrations",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Integrações: Google (Gmail API), Microsoft Graph, IMAP/SMTP e OneDrive.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@connecta/mail-core": "workspace:*",
+    "@connecta/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@connecta/config": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}

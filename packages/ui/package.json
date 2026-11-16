@@ -1,0 +1,30 @@
+{
+  "name": "@connecta/ui",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Design system Connecta (componentes React).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json --watch --preserveWatchOutput",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@connecta/config": "workspace:*",
+    "typescript": "^5.9.3",
+    "@types/react": "^19.2.2",
+    "react": "^19.2.0"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  }
+}

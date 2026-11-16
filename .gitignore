@@ -1,0 +1,42 @@
+# Dependências (pesadas: não sincronizar no OneDrive nem versionar)
+node_modules/
+.pnpm-store/
+
+# Saídas de build
+dist/
+build/
+out/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/gen/
+
+# Ambiente e segredos: nunca versionar
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+
+# Logs e temporários
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.cache/
+tmp/
+
+# Sistema operativo e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Gerado pelo Next.js
+next-env.d.ts

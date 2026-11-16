@@ -1,0 +1,4 @@
+{
+  "extends": "@connecta/config/typescript/library.json",
+  "include": ["src"]
+}

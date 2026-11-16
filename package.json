@@ -1,0 +1,26 @@
+{
+  "name": "connecta",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Connecta — Tudo ligado. Tudo em fluxo.",
+  "packageManager": "pnpm@10.20.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel --if-present dev",
+    "dev:web": "pnpm --filter @connecta/web dev",
+    "dev:api": "pnpm --filter @connecta/api dev",
+    "dev:desktop": "pnpm --filter @connecta/desktop tauri dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "pnpm -r --if-present lint",
+    "test": "pnpm -r --if-present test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "typescript": "^5.9.3"
+  }
+}

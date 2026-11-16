@@ -1,0 +1,14 @@
+{
+  "name": "@connecta/config",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Configurações partilhadas (TypeScript, lint, formatação).",
+  "files": ["typescript"],
+  "exports": {
+    "./typescript/base.json": "./typescript/base.json",
+    "./typescript/library.json": "./typescript/library.json",
+    "./typescript/react.json": "./typescript/react.json",
+    "./typescript/nextjs.json": "./typescript/nextjs.json",
+    "./typescript/nestjs.json": "./typescript/nestjs.json"
+  }
+}

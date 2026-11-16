@@ -1,0 +1,59 @@
+# Connecta
+
+> Tudo ligado. Tudo em fluxo.
+
+Plataforma própria para centralizar e-mails, tarefas, projetos, calendário, contactos, documentos e produtividade. Especificação completa em [docs/product/documento-geral.md](docs/product/documento-geral.md) (v1.3).
+
+## Estrutura
+
+```text
+apps/
+  web/            Next.js + React + TypeScript
+  desktop/        Tauri 2 + React + Vite
+  api/            NestJS
+packages/
+  ui/             Design system Connecta
+  shared/         Tipos e utilitários
+  mail-core/      Núcleo de e-mail
+  integrations/   Google, Microsoft, IMAP, OneDrive
+  config/         Configurações TypeScript partilhadas
+infrastructure/
+  database/  docker/  deployment/
+docs/
+  architecture/  benchmark/  product/  security/
+.github/workflows/
+```
+
+## Requisitos
+
+- Node.js 22 ou superior e pnpm 10 (`corepack enable`)
+- Docker (PostgreSQL e Redis locais)
+- Para o desktop: Rust e os pré-requisitos do Tauri 2 para Windows (WebView2 e Microsoft C++ Build Tools)
+
+## Primeiros passos
+
+```bash
+cp .env.example .env          # preencher localmente; o .env nunca é versionado
+pnpm install
+pnpm --filter "./packages/**" build
+pnpm dev:api                  # http://localhost:4000/health
+pnpm dev:web                  # http://localhost:3000
+```
+
+Desktop: na primeira vez, gerar os ícones a partir de uma imagem PNG quadrada e depois arrancar.
+
+```bash
+pnpm --filter @connecta/desktop tauri icon caminho/para/logo.png
+pnpm dev:desktop
+```
+
+## Aviso: OneDrive
+
+Esta pasta está dentro do OneDrive. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros e tornam a sincronização muito lenta (e podem causar bloqueios de ficheiros durante o build). Estão no `.gitignore`, mas o OneDrive ignora o `.gitignore`. Opções:
+
+1. Mover o repositório para fora do OneDrive (por exemplo `C:\dev\connecta`) e usar o GitHub como cópia de segurança. É a opção recomendada.
+2. Manter aqui e excluir essas pastas da sincronização nas definições do OneDrive.
+
+## Segurança
+
+Nunca guardar palavras-passe, tokens ou chaves em ficheiros do repositório. Ver [docs/security](docs/security/README.md).
