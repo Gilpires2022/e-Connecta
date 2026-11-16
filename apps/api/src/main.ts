@@ -1,12 +1,23 @@
 import 'reflect-metadata';
+import { resolve } from 'node:path';
+import { config } from 'dotenv';
+// O .env vive na raiz do monorepo (C:\dev\connecta\.env).
+config({ path: resolve(__dirname, '../../../.env'), quiet: true });
+
 import { NestFactory } from '@nestjs/core';
+import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  app.enableCors({ origin: process.env.WEB_PUBLIC_URL ?? 'http://localhost:3000' });
+  app.use(cookieParser());
+  app.enableCors({
+    origin: process.env.WEB_PUBLIC_URL ?? 'http://localhost:3000',
+    credentials: true,
+  });
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port);
+  console.log(`Connecta API pronta em http://localhost:${port}`);
 }
 
 void bootstrap();

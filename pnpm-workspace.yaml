@@ -5,3 +5,6 @@ packages:
 onlyBuiltDependencies:
   - esbuild
   - "@tauri-apps/cli"
+  - prisma
+  - "@prisma/client"
+  - "@prisma/engines"
