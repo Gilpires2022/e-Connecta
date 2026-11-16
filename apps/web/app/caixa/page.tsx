@@ -1,0 +1,433 @@
+'use client';
+
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { api } from '../lib/api';
+import { Shell } from '../lib/shell';
+
+interface Address {
+  name?: string;
+  address: string;
+}
+
+interface Item {
+  id: string;
+  accountId: string;
+  accountAddress: string;
+  fromName: string | null;
+  fromAddress: string | null;
+  subject: string;
+  snippet: string;
+  receivedAt: string;
+  isRead: boolean;
+  isStarred: boolean;
+  hasAttachments: boolean;
+}
+
+interface AccountInfo {
+  id: string;
+  address: string;
+  provider: string;
+  status: string;
+  lastError: string | null;
+  lastSyncAt: string | null;
+  unread: number;
+}
+
+interface Full extends Item {
+  to: Address[];
+  cc: Address[];
+  html: string;
+}
+
+const ACCOUNT_LABEL: Record<string, string> = {
+  'gilpires@hotmail.com': 'Hotmail (+ IPBeja)',
+  'gil.tangara@gmail.com': 'Gmail',
+  'gilberto.pires@grupolampreia.com': 'Grupo Lampreia',
+};
+
+/** Cor discreta por conta, para se perceber de onde vem cada mensagem. */
+const ACCOUNT_COLORS = ['#2563eb', '#dc2626', '#16a34a', '#d97706', '#7c3aed', '#0891b2'];
+
+function label(a: string) {
+  return ACCOUNT_LABEL[a] ?? a;
+}
+
+function when(iso: string) {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  }
+  const sameYear = d.getFullYear() === now.getFullYear();
+  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
+function fmtAddr(a: Address) {
+  return a.name ? `${a.name} <${a.address}>` : a.address;
+}
+
+export default function CaixaPage() {
+  return <Shell wide>{() => <Caixa />}</Shell>;
+}
+
+function Caixa() {
+  const [items, setItems] = useState<Item[]>([]);
+  const [accounts, setAccounts] = useState<AccountInfo[]>([]);
+  const [account, setAccount] = useState<string>('');
+  const [filter, setFilter] = useState<'all' | 'unread' | 'starred'>('all');
+  const [q, setQ] = useState('');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const colors = useMemo(
+    () => new Map(accounts.map((a, i) => [a.id, ACCOUNT_COLORS[i % ACCOUNT_COLORS.length]!])),
+    [accounts],
+  );
+
+  const load = useCallback(async () => {
+    const p = new URLSearchParams();
+    if (account) p.set('account', account);
+    if (filter === 'unread') p.set('unread', '1');
+    if (filter === 'starred') p.set('starred', '1');
+    if (query) p.set('q', query);
+    try {
+      const r = await api<{ messages: Item[]; accounts: AccountInfo[] }>(`/mail/inbox?${p.toString()}`);
+      setItems(r.messages);
+      setAccounts(r.accounts);
+      setError(null);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setLoaded(true);
+    }
+  }, [account, filter, query]);
+
+  useEffect(() => {
+    void load();
+    const t = setInterval(() => void load(), 60_000);
+    return () => clearInterval(t);
+  }, [load]);
+
+  async function sync() {
+    setSyncing(true);
+    try {
+      await api('/mail/sync', {});
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSyncing(false);
+    }
+  }
+
+  function patch(id: string, change: Partial<Item> | null) {
+    setItems((list) =>
+      change === null ? list.filter((i) => i.id !== id) : list.map((i) => (i.id === id ? { ...i, ...change } : i)),
+    );
+  }
+
+  const totalUnread = accounts.reduce((n, a) => n + a.unread, 0);
+  const broken = accounts.filter((a) => a.status === 'error');
+
+  return (
+    <div className="mail">
+      <aside className="mail-side">
+        <button className="small-primary" style={{ width: '100%' }} onClick={sync} disabled={syncing}>
+          {syncing ? 'A atualizar…' : 'Atualizar'}
+        </button>
+        <nav className="mail-accounts">
+          <button className={`side-item ${account === '' ? 'active' : ''}`} onClick={() => setAccount('')}>
+            <span>Todas as contas</span>
+            {totalUnread > 0 && <span className="count">{totalUnread}</span>}
+          </button>
+          {accounts.map((a) => (
+            <button
+              key={a.id}
+              className={`side-item ${account === a.id ? 'active' : ''}`}
+              onClick={() => setAccount(a.id)}
+              title={a.address}
+            >
+              <span>
+                <span className="acc-dot" style={{ background: colors.get(a.id) }} />
+                {label(a.address)}
+                {a.status === 'error' && ' ⚠'}
+              </span>
+              {a.unread > 0 && <span className="count">{a.unread}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="mail-filters">
+          {(['all', 'unread', 'starred'] as const).map((f) => (
+            <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+              {f === 'all' ? 'Todas' : f === 'unread' ? 'Não lidas' : '★ Com estrela'}
+            </button>
+          ))}
+        </div>
+      </aside>
+
+      <section className={`mail-list ${selected ? 'has-selection' : ''}`}>
+        <form
+          className="mail-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            setQuery(q.trim());
+          }}
+        >
+          <input placeholder="Pesquisar remetente ou assunto…" value={q} onChange={(e) => setQ(e.target.value)} />
+        </form>
+        {error && <div className="error">{error}</div>}
+        {broken.map((a) => (
+          <div key={a.id} className="error small">
+            {label(a.address)}: {a.lastError}
+          </div>
+        ))}
+        {!loaded && <p className="muted pad">A carregar…</p>}
+        {loaded && items.length === 0 && (
+          <p className="muted pad">
+            {accounts.length && !accounts.some((a) => a.lastSyncAt)
+              ? 'A primeira sincronização ainda está a decorrer. Clique em Atualizar daqui a pouco.'
+              : 'Nada por aqui.'}
+          </p>
+        )}
+        <ul>
+          {items.map((m) => (
+            <li
+              key={m.id}
+              className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''}`}
+              onClick={() => setSelected(m.id)}
+            >
+              <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
+              <div className="mail-row-main">
+                <div className="mail-row-top">
+                  <span className="from">{m.fromName || m.fromAddress || '(sem remetente)'}</span>
+                  <span className="date">{when(m.receivedAt)}</span>
+                </div>
+                <div className="subject">
+                  {m.isStarred && <span className="star">★ </span>}
+                  {m.hasAttachments && <span title="Tem anexos">📎 </span>}
+                  {m.subject || '(sem assunto)'}
+                </div>
+                <div className="snippet">{m.snippet}</div>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className={`mail-reader ${selected ? 'open' : ''}`}>
+        {selected ? (
+          <Reader
+            key={selected}
+            id={selected}
+            accountLabel={(a) => label(a)}
+            onBack={() => setSelected(null)}
+            onChange={(change) => {
+              patch(selected, change);
+              if (change === null) setSelected(null);
+              void load();
+            }}
+          />
+        ) : (
+          <div className="reader-empty muted">Escolha uma mensagem para a ler.</div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function Reader({
+  id,
+  accountLabel,
+  onBack,
+  onChange,
+}: {
+  id: string;
+  accountLabel: (a: string) => string;
+  onBack: () => void;
+  onChange: (change: Partial<Item> | null) => void;
+}) {
+  const [m, setM] = useState<Full | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [replying, setReplying] = useState<'reply' | 'all' | null>(null);
+  const frame = useRef<HTMLIFrameElement>(null);
+
+  useEffect(() => {
+    api<Full>(`/mail/messages/${id}`)
+      .then((r) => {
+        setM(r);
+        onChange({ isRead: true });
+      })
+      .catch((e) => setError((e as Error).message));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
+
+  const srcDoc = useMemo(() => {
+    if (!m) return '';
+    const origin = window.location.origin;
+    const body = m.html.replace(/__CONNECTA_IMG__\//g, `${origin}/api/mail/image/`);
+    // CSP: nada de scripts, nada de pedidos externos; só imagens do próprio Connecta.
+    return `<!doctype html><html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${origin} data:; style-src 'unsafe-inline'; font-src data:;">
+<base target="_blank">
+<style>body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-size:14px;line-height:1.5;color:#111;margin:0;padding:4px 2px;word-wrap:break-word;overflow-wrap:anywhere}img{max-width:100%;height:auto}table{max-width:100%}blockquote{margin-left:0}</style>
+</head><body>${body}</body></html>`;
+  }, [m]);
+
+  function fit() {
+    const f = frame.current;
+    const doc = f?.contentDocument;
+    if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+  }
+
+  async function act(action: string, change: Partial<Item> | null) {
+    setBusy(action);
+    setError(null);
+    try {
+      await api(`/mail/messages/${id}/${action}`, {});
+      if (m && change) setM({ ...m, ...change });
+      onChange(change);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (error && !m) return <div className="error">{error}</div>;
+  if (!m) return <p className="muted pad">A abrir a mensagem…</p>;
+
+  return (
+    <div className="reader">
+      <div className="reader-actions">
+        <button className="secondary back" onClick={onBack}>
+          ← Voltar
+        </button>
+        <button className="secondary" onClick={() => setReplying('reply')}>
+          Responder
+        </button>
+        <button className="secondary" onClick={() => setReplying('all')}>
+          Responder a todos
+        </button>
+        <button className="secondary" disabled={!!busy} onClick={() => act('archive', null)}>
+          {busy === 'archive' ? 'A arquivar…' : 'Arquivar'}
+        </button>
+        <button className="secondary" disabled={!!busy} onClick={() => act('trash', null)}>
+          {busy === 'trash' ? 'A apagar…' : 'Lixo'}
+        </button>
+        <button
+          className="secondary"
+          disabled={!!busy}
+          onClick={() => act(m.isStarred ? 'unstar' : 'star', { isStarred: !m.isStarred })}
+        >
+          {m.isStarred ? '★ Tirar estrela' : '☆ Estrela'}
+        </button>
+        <button className="secondary" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
+          Marcar não lida
+        </button>
+      </div>
+      {error && <div className="error">{error}</div>}
+      <h2 className="reader-subject">{m.subject || '(sem assunto)'}</h2>
+      <div className="reader-meta">
+        <div>
+          <strong>{m.fromName || m.fromAddress}</strong>{' '}
+          {m.fromName && <span className="muted">&lt;{m.fromAddress}&gt;</span>}
+        </div>
+        <div className="muted small">
+          Para: {m.to.map(fmtAddr).join(', ') || '—'}
+          {m.cc.length > 0 && <> · Cc: {m.cc.map(fmtAddr).join(', ')}</>}
+        </div>
+        <div className="muted small">
+          {new Date(m.receivedAt).toLocaleString('pt-PT')} · na conta {accountLabel(m.accountAddress)}
+          {m.hasAttachments && ' · tem anexos (a visualização de anexos chega numa próxima fase)'}
+        </div>
+      </div>
+      {replying && (
+        <ReplyBox
+          message={m}
+          all={replying === 'all'}
+          onCancel={() => setReplying(null)}
+          onSent={() => setReplying(null)}
+        />
+      )}
+      <iframe
+        ref={frame}
+        className="reader-frame"
+        title="Conteúdo da mensagem"
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        srcDoc={srcDoc}
+        onLoad={fit}
+      />
+    </div>
+  );
+}
+
+function ReplyBox({
+  message,
+  all,
+  onCancel,
+  onSent,
+}: {
+  message: Full;
+  all: boolean;
+  onCancel: () => void;
+  onSent: () => void;
+}) {
+  const me = message.accountAddress.toLowerCase();
+  const initialTo = message.fromAddress ?? '';
+  const initialCc = all
+    ? [...message.to, ...message.cc]
+        .map((a) => a.address)
+        .filter((a, i, arr) => a !== me && a !== initialTo && arr.indexOf(a) === i)
+        .join(', ')
+    : '';
+  const [to, setTo] = useState(initialTo);
+  const [cc, setCc] = useState(initialCc);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api(`/mail/messages/${message.id}/reply`, { text, replyAll: all, to, cc });
+      setSent(true);
+      setTimeout(onSent, 1500);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (sent) return <div className="success">Resposta enviada a partir de {message.accountAddress}.</div>;
+
+  return (
+    <form className="reply" onSubmit={send}>
+      <div className="muted small">
+        De: <strong>{message.accountAddress}</strong>
+      </div>
+      <label htmlFor="reply-to">Para</label>
+      <input id="reply-to" value={to} onChange={(e) => setTo(e.target.value)} required />
+      <label htmlFor="reply-cc">Cc</label>
+      <input id="reply-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="(opcional)" />
+      <label htmlFor="reply-text">Mensagem</label>
+      <textarea id="reply-text" rows={7} value={text} onChange={(e) => setText(e.target.value)} required autoFocus />
+      {error && <div className="error">{error}</div>}
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="submit" className="small-primary" disabled={busy}>
+          {busy ? 'A enviar…' : 'Enviar'}
+        </button>
+        <button type="button" className="secondary" onClick={onCancel}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

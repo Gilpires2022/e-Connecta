@@ -15,7 +15,7 @@ export function Brand() {
 }
 
 /** Moldura das páginas internas: confirma a sessão e mostra a barra de topo. */
-export function Shell({ children }: { children: (user: User) => ReactNode }) {
+export function Shell({ children, wide }: { children: (user: User) => ReactNode; wide?: boolean }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
 
@@ -36,6 +36,9 @@ export function Shell({ children }: { children: (user: User) => ReactNode }) {
       <header className="topbar">
         <Brand />
         <nav style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Link href="/caixa" className="navlink">
+            Caixa de entrada
+          </Link>
           <Link href="/contas" className="navlink">
             Contas
           </Link>
@@ -45,7 +48,7 @@ export function Shell({ children }: { children: (user: User) => ReactNode }) {
           </button>
         </nav>
       </header>
-      <main className="home">{children(user)}</main>
+      <main className={wide ? 'wide' : 'home'}>{children(user)}</main>
     </>
   );
 }

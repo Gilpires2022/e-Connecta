@@ -68,10 +68,52 @@ model EmailAccount {
   status        AccountStatus @default(connected)
   lastError     String?
   lastCheckedAt DateTime?
+  lastSyncAt    DateTime?
   createdAt     DateTime      @default(now())
   updatedAt     DateTime      @updatedAt
+  messages      EmailMessage[]
 
   @@unique([userId, address])
+}
+
+/// Mensagem sincronizada da caixa de entrada (Fase 3). O corpo é guardado quando a mensagem é aberta.
+model EmailMessage {
+  id             String       @id @default(uuid()) @db.Uuid
+  accountId      String       @db.Uuid
+  account        EmailAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  /// Identificador no fornecedor: id do Gmail, id do Graph, ou "pasta:uid" no IMAP.
+  providerId     String
+  threadId       String?
+  folder         String       @default("inbox")
+  fromName       String?
+  fromAddress    String?
+  toList         Json         @default("[]")
+  ccList         Json         @default("[]")
+  subject        String       @default("")
+  snippet        String       @default("")
+  receivedAt     DateTime
+  isRead         Boolean      @default(false)
+  isStarred      Boolean      @default(false)
+  hasAttachments Boolean      @default(false)
+  messageIdHeader String?
+  references     String?
+  bodyHtml       String?
+  bodyText       String?
+  bodyFetchedAt  DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([accountId, providerId])
+  @@index([folder, receivedAt])
+}
+
+/// Imagem remota descarregada pelo servidor (secção 11): o remetente nunca sabe quando o e-mail é aberto.
+model RemoteImage {
+  urlHash     String   @id
+  url         String
+  contentType String
+  data        Bytes
+  createdAt   DateTime @default(now())
 }
 
 /// Pedido OAuth em curso (proteção contra pedidos forjados). Válido por 10 minutos.

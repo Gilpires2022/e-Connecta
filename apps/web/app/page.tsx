@@ -145,6 +145,9 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
       <header className="topbar">
         <Brand />
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+          <Link href="/caixa" className="navlink">
+            Caixa de entrada
+          </Link>
           <Link href="/contas" className="navlink">
             Contas
           </Link>
@@ -156,10 +159,15 @@ function Home({ user, onLogout }: { user: User; onLogout: () => void }) {
       </header>
       <main className="home">
         <h1>Olá, {user.name.split(' ')[0]}!</h1>
-        <p className="lead">A sua conta está pronta. O próximo passo é ligar as contas de e-mail.</p>
-        <Link href="/contas" className="small-primary">
-          Ligar contas de e-mail
-        </Link>
+        <p className="lead">Tudo ligado. Tudo em fluxo.</p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/caixa" className="small-primary">
+            Abrir caixa de entrada
+          </Link>
+          <Link href="/contas" className="secondary-link">
+            Gerir contas
+          </Link>
+        </div>
         <div className="modules">
           {MODULES.map((m) => (
             <div key={m.id} className="module">

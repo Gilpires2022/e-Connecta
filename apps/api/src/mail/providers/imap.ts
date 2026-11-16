@@ -1,0 +1,209 @@
+import { ImapFlow, ListResponse, MessageStructureObject } from 'imapflow';
+import { simpleParser } from 'mailparser';
+import nodemailer from 'nodemailer';
+import MailComposer from 'nodemailer/lib/mail-composer';
+import { explainMailError } from '../../accounts/imap-smtp';
+import { FetchedBody, MailProvider, MAX_INLINE_BYTES, OutgoingReply, SyncedMessage } from '../types';
+
+export interface ImapSettings {
+  imapHost: string;
+  imapPort: number;
+  smtpHost: string;
+  smtpPort: number;
+  smtpSecurity: 'ssl-tls' | 'starttls';
+  username: string;
+  password: string;
+}
+
+const INBOX = 'INBOX';
+
+function hasAttachment(s: MessageStructureObject | undefined): boolean {
+  if (!s) return false;
+  if (s.disposition === 'attachment') return true;
+  return (s.childNodes ?? []).some(hasAttachment);
+}
+
+/** providerId = "INBOX:<uidValidity>:<uid>" */
+function parseId(id: string): { uid: number } {
+  const uid = Number(id.split(':').pop());
+  if (!uid) throw new Error('Identificador IMAP inválido.');
+  return { uid };
+}
+
+export class ImapProvider implements MailProvider {
+  private client: ImapFlow | null = null;
+
+  constructor(private readonly s: ImapSettings) {}
+
+  private async open(): Promise<ImapFlow> {
+    if (this.client?.usable) return this.client;
+    const client = new ImapFlow({
+      host: this.s.imapHost,
+      port: this.s.imapPort,
+      secure: true,
+      auth: { user: this.s.username, pass: this.s.password },
+      logger: false,
+      tls: { rejectUnauthorized: true },
+      connectionTimeout: 20000,
+    });
+    client.on('error', () => undefined);
+    try {
+      await client.connect();
+    } catch (err) {
+      throw new Error(`IMAP: ${explainMailError(err, this.s.imapHost)}`);
+    }
+    this.client = client;
+    return client;
+  }
+
+  async close() {
+    await this.client?.logout().catch(() => undefined);
+    this.client = null;
+  }
+
+  async listInbox(limit: number): Promise<SyncedMessage[]> {
+    const c = await this.open();
+    const box = await c.mailboxOpen(INBOX, { readOnly: true });
+    if (!box.exists) return [];
+    const from = Math.max(1, box.exists - limit + 1);
+    const out: SyncedMessage[] = [];
+    for await (const m of c.fetch(`${from}:*`, {
+      uid: true,
+      envelope: true,
+      flags: true,
+      internalDate: true,
+      bodyStructure: true,
+    })) {
+      const e = m.envelope;
+      const sender = e?.from?.[0];
+      out.push({
+        providerId: `${INBOX}:${box.uidValidity}:${m.uid}`,
+        fromName: sender?.name || undefined,
+        fromAddress: sender?.address?.toLowerCase(),
+        to: (e?.to ?? []).filter((a) => a.address).map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
+        cc: (e?.cc ?? []).filter((a) => a.address).map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
+        subject: e?.subject ?? '',
+        snippet: '',
+        receivedAt: new Date((m.internalDate as Date | string | undefined) ?? e?.date ?? Date.now()),
+        isRead: m.flags?.has('\\Seen') ?? false,
+        isStarred: m.flags?.has('\\Flagged') ?? false,
+        hasAttachments: hasAttachment(m.bodyStructure),
+        messageIdHeader: e?.messageId,
+      });
+    }
+    return out;
+  }
+
+  async fetchBody(providerId: string): Promise<FetchedBody> {
+    const { uid } = parseId(providerId);
+    const c = await this.open();
+    await c.mailboxOpen(INBOX, { readOnly: true });
+    const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
+    if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
+    const parsed = await simpleParser(msg.source);
+    const inline = parsed.attachments
+      .filter((a) => a.contentId && a.contentType.startsWith('image/') && a.size <= MAX_INLINE_BYTES)
+      .map((a) => ({
+        cid: a.contentId!.replace(/[<>]/g, ''),
+        dataUri: `data:${a.contentType};base64,${a.content.toString('base64')}`,
+      }));
+    const refs = parsed.references;
+    return {
+      html: parsed.html || undefined,
+      text: parsed.text || undefined,
+      inline,
+      hasAttachments: parsed.attachments.some((a) => !a.contentId || a.contentDisposition === 'attachment'),
+      messageIdHeader: parsed.messageId,
+      references: Array.isArray(refs) ? refs.join(' ') : refs,
+    };
+  }
+
+  private async flags(providerId: string, flag: string, on: boolean) {
+    const { uid } = parseId(providerId);
+    const c = await this.open();
+    await c.mailboxOpen(INBOX);
+    if (on) await c.messageFlagsAdd(String(uid), [flag], { uid: true });
+    else await c.messageFlagsRemove(String(uid), [flag], { uid: true });
+  }
+
+  setRead(id: string, read: boolean) {
+    return this.flags(id, '\\Seen', read);
+  }
+
+  setStarred(id: string, starred: boolean) {
+    return this.flags(id, '\\Flagged', starred);
+  }
+
+  /** Encontra (ou cria) a pasta especial: Arquivo, Lixo ou Enviados. */
+  private async special(use: '\\Archive' | '\\Trash' | '\\Sent', names: string[]): Promise<string> {
+    const c = await this.open();
+    const boxes: ListResponse[] = await c.list();
+    const found =
+      boxes.find((b) => b.specialUse === use) ??
+      boxes.find((b) => names.some((n) => b.name.toLowerCase() === n.toLowerCase()));
+    if (found) return found.path;
+    const inbox = boxes.find((b) => b.path.toUpperCase() === INBOX);
+    const prefix = inbox?.delimiter && boxes.some((b) => b.path.startsWith(`INBOX${inbox.delimiter}`))
+      ? `INBOX${inbox.delimiter}`
+      : '';
+    const path = `${prefix}${names[0]}`;
+    await c.mailboxCreate(path);
+    return path;
+  }
+
+  private async move(providerId: string, use: '\\Archive' | '\\Trash', names: string[]) {
+    const { uid } = parseId(providerId);
+    const target = await this.special(use, names);
+    const c = await this.open();
+    await c.mailboxOpen(INBOX);
+    await c.messageMove(String(uid), target, { uid: true });
+  }
+
+  archive(id: string) {
+    return this.move(id, '\\Archive', ['Archive', 'Arquivo']);
+  }
+
+  trash(id: string) {
+    return this.move(id, '\\Trash', ['Trash', 'Lixo', 'Deleted Items', 'Deleted Messages']);
+  }
+
+  async sendReply(_id: string, _threadId: string | null, r: OutgoingReply) {
+    const mail = {
+      from: r.from,
+      to: r.to,
+      cc: r.cc.length ? r.cc : undefined,
+      subject: r.subject,
+      text: r.text,
+      html: r.html,
+      inReplyTo: r.inReplyTo,
+      references: r.references,
+    };
+    const raw = await new MailComposer(mail).compile().build();
+    const transport = nodemailer.createTransport({
+      host: this.s.smtpHost,
+      port: this.s.smtpPort,
+      secure: this.s.smtpSecurity === 'ssl-tls',
+      requireTLS: this.s.smtpSecurity === 'starttls',
+      auth: { user: this.s.username, pass: this.s.password },
+      tls: { rejectUnauthorized: true },
+    });
+    try {
+      await transport.sendMail({
+        envelope: { from: r.from.address, to: [...r.to, ...r.cc].map((a) => a.address) },
+        raw,
+      });
+    } catch (err) {
+      throw new Error(`SMTP: ${explainMailError(err, this.s.smtpHost)}`);
+    } finally {
+      transport.close();
+    }
+    // Guardar uma cópia em "Enviados", como faria o webmail.
+    try {
+      const sent = await this.special('\\Sent', ['Sent', 'Enviados', 'Sent Items', 'Sent Messages']);
+      const c = await this.open();
+      await c.append(sent, raw, ['\\Seen']);
+    } catch {
+      // A mensagem já foi enviada; não falhar só por causa da cópia.
+    }
+  }
+}
