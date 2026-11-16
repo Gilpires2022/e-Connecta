@@ -103,6 +103,8 @@ interface TokenResponse {
   access_token?: string;
   refresh_token?: string;
   expires_in?: number;
+  /** Permissões efetivamente concedidas, separadas por espaços. */
+  scope?: string;
   error?: string;
   error_description?: string;
 }
@@ -129,6 +131,13 @@ export async function exchangeCode(id: OAuthProviderId, code: string, verifier: 
     redirect_uri: c.redirectUri,
     code_verifier: verifier,
   });
+  // O Google deixa desmarcar permissões no ecrã de consentimento. Sem a do Gmail, não há nada a fazer.
+  if (id === 'google' && data.scope && !data.scope.split(' ').includes('https://www.googleapis.com/auth/gmail.modify')) {
+    throw new Error(
+      'O Google não deu acesso ao Gmail: a caixa de permissão do Gmail (ler, escrever e enviar emails) ' +
+        'ficou desmarcada. Clique em Ligar de novo e marque todas as caixas antes de Continuar.',
+    );
+  }
   if (!data.refresh_token) {
     throw new Error('O fornecedor não devolveu autorização permanente (refresh token). Tente ligar a conta de novo.');
   }
