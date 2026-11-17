@@ -1,11 +1,14 @@
-import MailComposer from 'nodemailer/lib/mail-composer';
+import { randomBytes } from 'node:crypto';
 import {
+  AttachmentData,
+  buildMime,
+  MailOptions,
+  AttachmentInfo,
   FetchedBody,
   InlineImage,
   MailProvider,
   mapLimit,
   MAX_INLINE_BYTES,
-  OutgoingReply,
   parseAddress,
   parseAddressList,
   SyncedMessage,
@@ -14,6 +17,7 @@ import {
 const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 
 interface GmailPart {
+  partId?: string;
   mimeType?: string;
   filename?: string;
   headers?: { name: string; value: string }[];
@@ -98,7 +102,7 @@ export class GmailProvider implements MailProvider {
     const m = await this.call<GmailMessage>(`/messages/${providerId}?format=full`);
     let html: string | undefined;
     let text: string | undefined;
-    let hasAttachments = false;
+    const attachments: AttachmentInfo[] = [];
     const inlineParts: { cid: string; mime: string; part: GmailPart }[] = [];
 
     const walk = (p: GmailPart | undefined) => {
@@ -107,7 +111,15 @@ export class GmailProvider implements MailProvider {
       if (p.mimeType === 'text/html' && p.body?.data && !p.filename) html ??= decode(p.body.data).toString('utf8');
       else if (p.mimeType === 'text/plain' && p.body?.data && !p.filename) text ??= decode(p.body.data).toString('utf8');
       else if (cid && p.mimeType?.startsWith('image/')) inlineParts.push({ cid, mime: p.mimeType, part: p });
-      else if (p.filename) hasAttachments = true;
+      else if (p.filename && p.partId) {
+        // partId é estável; o attachmentId do Gmail muda a cada pedido.
+        attachments.push({
+          id: p.partId,
+          filename: p.filename,
+          contentType: p.mimeType ?? 'application/octet-stream',
+          size: p.body?.size ?? 0,
+        });
+      }
       p.parts?.forEach(walk);
     };
     walk(m.payload);
@@ -128,7 +140,7 @@ export class GmailProvider implements MailProvider {
       html,
       text,
       inline,
-      hasAttachments,
+      attachments,
       messageIdHeader: header(m.payload, 'Message-ID'),
       references: header(m.payload, 'References'),
     };
@@ -157,22 +169,64 @@ export class GmailProvider implements MailProvider {
     await this.call(`/messages/${id}/trash`, { method: 'POST' });
   }
 
-  async sendReply(_id: string, threadId: string | null, r: OutgoingReply) {
-    const raw = await new MailComposer({
-      from: r.from,
-      to: r.to,
-      cc: r.cc.length ? r.cc : undefined,
-      subject: r.subject,
-      text: r.text,
-      html: r.html,
-      inReplyTo: r.inReplyTo,
-      references: r.references,
-    })
-      .compile()
-      .build();
-    await this.call('/messages/send', {
-      method: 'POST',
-      body: JSON.stringify({ raw: raw.toString('base64url'), ...(threadId ? { threadId } : {}) }),
-    });
+  async downloadAttachment(providerId: string, partId: string): Promise<AttachmentData> {
+    const m = await this.call<GmailMessage>(`/messages/${providerId}?format=full`);
+    let found: GmailPart | undefined;
+    const walk = (p: GmailPart | undefined) => {
+      if (!p || found) return;
+      if (p.partId === partId) found = p;
+      else p.parts?.forEach(walk);
+    };
+    walk(m.payload);
+    if (!found) throw new Error('Anexo não encontrado.');
+    let data = found.body?.data;
+    if (!data && found.body?.attachmentId) {
+      data = (await this.call<{ data: string }>(`/messages/${providerId}/attachments/${found.body.attachmentId}`)).data;
+    }
+    return {
+      filename: found.filename || 'anexo',
+      contentType: found.mimeType ?? 'application/octet-stream',
+      data: decode(data ?? ''),
+    };
+  }
+
+  /** O envio "multipart" do Gmail aceita mensagens até 35 MB. */
+  readonly maxSendBytes = 30 * 1024 * 1024;
+
+  async send(mail: MailOptions, threadId: string | null) {
+    const raw = await buildMime(mail, true);
+    const boundary = `connecta_${randomBytes(12).toString('hex')}`;
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}
+Content-Type: application/json; charset=UTF-8
+
+` +
+          JSON.stringify(threadId ? { threadId } : {}) +
+          `
+--${boundary}
+Content-Type: message/rfc822
+
+`,
+      ),
+      raw,
+      Buffer.from(`
+--${boundary}--`),
+    ]);
+    const res = await fetch(
+      'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=multipart',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await this.token()}`,
+          'content-type': `multipart/related; boundary=${boundary}`,
+        },
+        body,
+      },
+    );
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      throw new Error(`Gmail: ${data.error?.message ?? `erro ${res.status}`}`);
+    }
   }
 }

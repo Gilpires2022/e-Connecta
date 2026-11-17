@@ -10,12 +10,18 @@ import {
   Query,
   Req,
   Res,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
+  Delete,
+  Put,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import type { PublicUser } from '../auth/auth.service';
 import { MailService } from './mail.service';
+import { SignaturesService } from './signatures.service';
 
 type AuthedRequest = Request & { user: PublicUser };
 const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash']);
@@ -53,15 +59,60 @@ export class MailController {
     return this.mail.get(req.user.id, id);
   }
 
+  @Get('compose-options')
+  composeOptions(@Req() req: AuthedRequest) {
+    return this.mail.composeOptions(req.user.id);
+  }
+
+  @Post('send')
+  @HttpCode(200)
+  async send(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    await this.mail.send(req.user.id, body ?? {});
+    return { ok: true };
+  }
+
+  @Post('uploads')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 + 1 } }))
+  upload(@Req() req: AuthedRequest, @UploadedFile() file: Express.Multer.File) {
+    return this.mail.upload(req.user.id, file);
+  }
+
+  @Delete('uploads/:id')
+  async removeUpload(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.mail.removeUpload(req.user.id, id);
+    return { ok: true };
+  }
+
+  /** Descarrega um anexo. Nunca é aberto no browser (Content-Disposition: attachment). */
+  @Get('messages/:id/attachments/:attId')
+  async attachment(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Param('attId') attId: string,
+    @Res() res: Response,
+  ) {
+    const a = await this.mail.attachment(req.user.id, id, attId);
+    const safe = a.filename.replace(/[\r\n"\\]/g, '_');
+    res.setHeader('content-type', 'application/octet-stream');
+    res.setHeader(
+      'content-disposition',
+      `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(a.filename)}`,
+    );
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.send(a.data);
+  }
+
   @Post('messages/:id/reply')
   @HttpCode(200)
   async reply(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
-    await this.mail.reply(req.user.id, id, {
-      text: body?.text,
-      replyAll: body?.replyAll,
-      to: body?.to,
-      cc: body?.cc,
-    });
+    await this.mail.reply(req.user.id, id, body ?? {});
+    return { ok: true };
+  }
+
+  @Post('messages/:id/forward')
+  @HttpCode(200)
+  async forward(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    await this.mail.forward(req.user.id, id, body ?? {});
     return { ok: true };
   }
 
@@ -88,6 +139,48 @@ export class MailImageController {
     if (!img) throw new NotFoundException();
     res.setHeader('content-type', img.contentType);
     res.setHeader('cache-control', 'private, max-age=31536000, immutable');
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.send(Buffer.from(img.data));
+  }
+}
+
+@Controller('signatures')
+@UseGuards(AuthGuard)
+export class SignaturesController {
+  constructor(private readonly sigs: SignaturesService) {}
+
+  @Get()
+  list(@Req() req: AuthedRequest) {
+    return this.sigs.list(req.user.id);
+  }
+
+  @Post()
+  create(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.sigs.create(req.user.id, body ?? {});
+  }
+
+  @Put(':id')
+  update(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.sigs.update(req.user.id, id, body ?? {});
+  }
+
+  @Delete(':id')
+  async remove(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.sigs.remove(req.user.id, id);
+    return { ok: true };
+  }
+
+  @Post('images')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 1024 * 1024 + 1 } }))
+  addImage(@Req() req: AuthedRequest, @UploadedFile() file: Express.Multer.File) {
+    return this.sigs.addImage(req.user.id, file);
+  }
+
+  @Get('images/:id')
+  async image(@Req() req: AuthedRequest, @Param('id') id: string, @Res() res: Response) {
+    const img = await this.sigs.image(req.user.id, id);
+    res.setHeader('content-type', img.contentType);
+    res.setHeader('cache-control', 'private, max-age=86400');
     res.setHeader('x-content-type-options', 'nosniff');
     res.send(Buffer.from(img.data));
   }

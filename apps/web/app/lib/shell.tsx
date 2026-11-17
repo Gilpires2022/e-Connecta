@@ -39,6 +39,9 @@ export function Shell({ children, wide }: { children: (user: User) => ReactNode;
           <Link href="/caixa" className="navlink">
             Caixa de entrada
           </Link>
+          <Link href="/assinaturas" className="navlink">
+            Assinaturas
+          </Link>
           <Link href="/contas" className="navlink">
             Contas
           </Link>

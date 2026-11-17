@@ -1,0 +1,339 @@
+'use client';
+
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { api } from './api';
+
+export interface Address {
+  name?: string;
+  address: string;
+}
+
+export interface Attachment {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+/** Mensagem original (para responder ou reencaminhar). */
+export interface OriginalMessage {
+  id: string;
+  accountId: string;
+  accountAddress: string;
+  fromName: string | null;
+  fromAddress: string | null;
+  to: Address[];
+  cc: Address[];
+  subject: string;
+  attachments: Attachment[];
+}
+
+interface Signature {
+  id: string;
+  name: string;
+  text: string;
+  images: { id: string; width: number }[];
+  accounts: string[];
+}
+
+interface AccountOpt {
+  id: string;
+  address: string;
+  provider: string;
+  defaultSignatureId: string | null;
+}
+
+interface Uploaded {
+  id: string;
+  filename: string;
+  size: number;
+}
+
+export type ComposeMode = 'new' | 'reply' | 'all' | 'forward';
+
+export const ACCOUNT_LABEL: Record<string, string> = {
+  'gilpires@hotmail.com': 'Hotmail',
+  'gil.tangara@gmail.com': 'Gmail',
+  'gilberto.pires@grupolampreia.com': 'Grupo Lampreia',
+};
+
+export function fmtSize(n: number) {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
+const TITLES: Record<ComposeMode, string> = {
+  new: 'Nova mensagem',
+  reply: 'Responder',
+  all: 'Responder a todos',
+  forward: 'Reencaminhar',
+};
+
+/**
+ * Janela de escrita usada para e-mails novos, respostas e reencaminhamentos.
+ * Escolhe-se a conta de envio e, de forma independente, a assinatura (que pode ser editada só para esta mensagem).
+ */
+export function Composer({
+  mode,
+  original,
+  onClose,
+  onSent,
+}: {
+  mode: ComposeMode;
+  original?: OriginalMessage;
+  onClose: () => void;
+  onSent: (msg: string) => void;
+}) {
+  const [accounts, setAccounts] = useState<AccountOpt[]>([]);
+  const [signatures, setSignatures] = useState<Signature[]>([]);
+  const [accountId, setAccountId] = useState(original?.accountId ?? '');
+  const [signatureId, setSignatureId] = useState<string>('');
+  const [signatureText, setSignatureText] = useState('');
+  const [editSig, setEditSig] = useState(false);
+
+  const me = original?.accountAddress.toLowerCase() ?? '';
+  const initial = useMemo(() => {
+    if (!original || mode === 'new' || mode === 'forward') return { to: '', cc: '' };
+    const to = original.fromAddress ?? '';
+    const cc =
+      mode === 'all'
+        ? [...original.to, ...original.cc]
+            .map((a) => a.address)
+            .filter((a, i, arr) => a !== me && a !== to && arr.indexOf(a) === i)
+            .join(', ')
+        : '';
+    return { to, cc };
+  }, [original, mode, me]);
+
+  const [to, setTo] = useState(initial.to);
+  const [cc, setCc] = useState(initial.cc);
+  const [bcc, setBcc] = useState('');
+  const [showBcc, setShowBcc] = useState(false);
+  const [subject, setSubject] = useState(() => {
+    if (!original) return '';
+    if (mode === 'forward') return /^(fwd?|enc|rv):/i.test(original.subject) ? original.subject : `Fwd: ${original.subject}`;
+    return /^(re|res|ans):/i.test(original.subject) ? original.subject : `Re: ${original.subject}`;
+  });
+  const [text, setText] = useState('');
+  const [uploads, setUploads] = useState<Uploaded[]>([]);
+  const [uploading, setUploading] = useState(0);
+  const [keepAtts, setKeepAtts] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ accounts: AccountOpt[]; signatures: Signature[] }>('/mail/compose-options')
+      .then((r) => {
+        setAccounts(r.accounts);
+        setSignatures(r.signatures);
+        const acc = r.accounts.find((a) => a.id === (original?.accountId ?? '')) ?? r.accounts[0];
+        if (acc) {
+          setAccountId(acc.id);
+          const sig = r.signatures.find((s) => s.id === acc.defaultSignatureId);
+          setSignatureId(sig?.id ?? '');
+          setSignatureText(sig?.text ?? '');
+        }
+      })
+      .catch((e) => setError((e as Error).message));
+  }, [original?.accountId]);
+
+  function chooseAccount(id: string) {
+    setAccountId(id);
+    // Ao trocar de conta, sugere a assinatura dessa conta.
+    const acc = accounts.find((a) => a.id === id);
+    const sig = signatures.find((s) => s.id === acc?.defaultSignatureId);
+    setSignatureId(sig?.id ?? '');
+    setSignatureText(sig?.text ?? '');
+    setEditSig(false);
+  }
+
+  function chooseSignature(id: string) {
+    setSignatureId(id);
+    setSignatureText(signatures.find((s) => s.id === id)?.text ?? '');
+    setEditSig(false);
+  }
+
+  async function addFiles(e: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    for (const f of files) {
+      if (f.size > 20 * 1024 * 1024) {
+        setError(`${f.name} tem mais de 20 MB.`);
+        continue;
+      }
+      setUploading((n) => n + 1);
+      try {
+        const fd = new FormData();
+        fd.append('file', f, f.name);
+        const res = await fetch('/api/mail/uploads', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.message ?? 'Falhou o envio do ficheiro.');
+        setUploads((u) => [...u, data as Uploaded]);
+      } catch (err) {
+        setError((err as Error).message);
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+  }
+
+  async function removeUpload(id: string) {
+    setUploads((u) => u.filter((x) => x.id !== id));
+    await api(`/mail/uploads/${id}`, undefined, 'DELETE').catch(() => undefined);
+  }
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const sig = signatures.find((s) => s.id === signatureId);
+    const body = {
+      accountId,
+      to,
+      cc,
+      bcc,
+      subject,
+      text,
+      signatureId: signatureId || null,
+      // Só manda texto próprio se foi alterado nesta mensagem.
+      signatureText: sig && signatureText !== sig.text ? signatureText : undefined,
+      uploadIds: uploads.map((u) => u.id),
+      includeAttachments: keepAtts,
+    };
+    try {
+      if (mode === 'new') await api('/mail/send', body);
+      else if (mode === 'forward') await api(`/mail/messages/${original!.id}/forward`, body);
+      else await api(`/mail/messages/${original!.id}/reply`, body);
+      const from = accounts.find((a) => a.id === accountId)?.address ?? '';
+      onSent(`Mensagem enviada a partir de ${from}.`);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sig = signatures.find((s) => s.id === signatureId);
+
+  return (
+    <form className="composer" onSubmit={send}>
+      <div className="composer-head">
+        <strong>{TITLES[mode]}</strong>
+        <button type="button" className="secondary" onClick={onClose}>
+          Fechar
+        </button>
+      </div>
+
+      <div className="composer-grid">
+        <label htmlFor="c-from">De</label>
+        <select id="c-from" value={accountId} onChange={(e) => chooseAccount(e.target.value)}>
+          {accounts.map((a) => (
+            <option key={a.id} value={a.id}>
+              {ACCOUNT_LABEL[a.address] ? `${ACCOUNT_LABEL[a.address]} — ${a.address}` : a.address}
+            </option>
+          ))}
+        </select>
+
+        <label htmlFor="c-to">Para</label>
+        <input id="c-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="email@exemplo.pt, outro@exemplo.pt" />
+
+        <label htmlFor="c-cc">Cc</label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <input id="c-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="(opcional)" />
+          {!showBcc && (
+            <button type="button" className="secondary" onClick={() => setShowBcc(true)}>
+              Bcc
+            </button>
+          )}
+        </div>
+
+        {showBcc && (
+          <>
+            <label htmlFor="c-bcc">Bcc</label>
+            <input id="c-bcc" value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="Cópia oculta" />
+          </>
+        )}
+
+        <label htmlFor="c-subject">Assunto</label>
+        <input id="c-subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
+      </div>
+
+      <textarea
+        className="composer-text"
+        rows={9}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Escreva aqui a sua mensagem…"
+        autoFocus
+      />
+
+      <div className="composer-sig">
+        <div className="composer-sig-head">
+          <label htmlFor="c-sig">Assinatura</label>
+          <select id="c-sig" value={signatureId} onChange={(e) => chooseSignature(e.target.value)}>
+            <option value="">Sem assinatura</option>
+            {signatures.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+          {sig && (
+            <button type="button" className="secondary" onClick={() => setEditSig((v) => !v)}>
+              {editSig ? 'Fechar edição' : 'Editar só nesta mensagem'}
+            </button>
+          )}
+        </div>
+        {sig &&
+          (editSig ? (
+            <textarea rows={7} value={signatureText} onChange={(e) => setSignatureText(e.target.value)} />
+          ) : (
+            <div className="sig-preview">
+              <div style={{ whiteSpace: 'pre-wrap' }}>{signatureText}</div>
+              {sig.images.length > 0 && (
+                <div className="sig-logos">
+                  {sig.images.map((i) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={i.id} src={`/api/signatures/images/${i.id}`} width={i.width} alt="" />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+      </div>
+
+      <div className="composer-atts">
+        <label className="file-btn">
+          📎 Anexar ficheiros
+          <input type="file" multiple onChange={addFiles} hidden />
+        </label>
+        {uploading > 0 && <span className="muted small">A carregar {uploading} ficheiro(s)…</span>}
+        {uploads.map((u) => (
+          <span key={u.id} className="att-chip">
+            {u.filename} <span className="muted">({fmtSize(u.size)})</span>
+            <button type="button" aria-label={`Retirar ${u.filename}`} onClick={() => removeUpload(u.id)}>
+              ×
+            </button>
+          </span>
+        ))}
+        {mode === 'forward' && (original?.attachments.length ?? 0) > 0 && (
+          <label className="keep-atts">
+            <input type="checkbox" checked={keepAtts} onChange={(e) => setKeepAtts(e.target.checked)} />
+            Incluir os {original!.attachments.length} anexo(s) da mensagem original
+          </label>
+        )}
+      </div>
+
+      {error && <div className="error">{error}</div>}
+      <div className="composer-actions">
+        <button type="submit" className="small-primary" disabled={busy || uploading > 0 || !accountId}>
+          {busy ? 'A enviar…' : 'Enviar'}
+        </button>
+        <button type="button" className="secondary" onClick={onClose}>
+          Cancelar
+        </button>
+      </div>
+    </form>
+  );
+}

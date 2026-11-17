@@ -1,8 +1,9 @@
 'use client';
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { Shell } from '../lib/shell';
+import { Attachment, Composer, ComposeMode, fmtSize } from '../lib/composer';
 
 interface Address {
   name?: string;
@@ -34,6 +35,7 @@ interface AccountInfo {
 }
 
 interface Full extends Item {
+  attachments: Attachment[];
   to: Address[];
   cc: Address[];
   html: string;
@@ -79,6 +81,8 @@ function Caixa() {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
+  const [composing, setComposing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
 
@@ -135,8 +139,18 @@ function Caixa() {
   return (
     <div className="mail">
       <aside className="mail-side">
-        <button className="small-primary" style={{ width: '100%' }} onClick={sync} disabled={syncing}>
-          {syncing ? 'A atualizar…' : 'Atualizar'}
+        <button
+          className="small-primary"
+          style={{ width: '100%' }}
+          onClick={() => {
+            setComposing(true);
+            setSelected(null);
+          }}
+        >
+          ✎ Escrever
+        </button>
+        <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={sync} disabled={syncing}>
+          {syncing ? 'A atualizar…' : '↻ Atualizar'}
         </button>
         <nav className="mail-accounts">
           <button className={`side-item ${account === '' ? 'active' : ''}`} onClick={() => setAccount('')}>
@@ -179,6 +193,7 @@ function Caixa() {
           <input placeholder="Pesquisar remetente ou assunto…" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
         {error && <div className="error">{error}</div>}
+        {notice && <div className="success" style={{ margin: 10 }}>{notice}</div>}
         {broken.map((a) => (
           <div key={a.id} className="error small">
             {label(a.address)}: {a.lastError}
@@ -197,7 +212,10 @@ function Caixa() {
             <li
               key={m.id}
               className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''}`}
-              onClick={() => setSelected(m.id)}
+              onClick={() => {
+                setSelected(m.id);
+                setComposing(false);
+              }}
             >
               <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
               <div className="mail-row-main">
@@ -217,8 +235,18 @@ function Caixa() {
         </ul>
       </section>
 
-      <section className={`mail-reader ${selected ? 'open' : ''}`}>
-        {selected ? (
+      <section className={`mail-reader ${selected || composing ? 'open' : ''}`}>
+        {composing ? (
+          <Composer
+            mode="new"
+            onClose={() => setComposing(false)}
+            onSent={(msg) => {
+              setComposing(false);
+              setNotice(msg);
+              setTimeout(() => setNotice(null), 6000);
+            }}
+          />
+        ) : selected ? (
           <Reader
             key={selected}
             id={selected}
@@ -252,7 +280,8 @@ function Reader({
   const [m, setM] = useState<Full | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [replying, setReplying] = useState<'reply' | 'all' | null>(null);
+  const [replying, setReplying] = useState<ComposeMode | null>(null);
+  const [sent, setSent] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
@@ -312,6 +341,9 @@ function Reader({
         <button className="secondary" onClick={() => setReplying('all')}>
           Responder a todos
         </button>
+        <button className="secondary" onClick={() => setReplying('forward')}>
+          Reencaminhar
+        </button>
         <button className="secondary" disabled={!!busy} onClick={() => act('archive', null)}>
           {busy === 'archive' ? 'A arquivar…' : 'Arquivar'}
         </button>
@@ -342,15 +374,29 @@ function Reader({
         </div>
         <div className="muted small">
           {new Date(m.receivedAt).toLocaleString('pt-PT')} · na conta {accountLabel(m.accountAddress)}
-          {m.hasAttachments && ' · tem anexos (a visualização de anexos chega numa próxima fase)'}
         </div>
       </div>
+      {m.attachments.length > 0 && (
+        <div className="attachments">
+          {m.attachments.map((a) => (
+            <a key={a.id} className="att-chip" href={`/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`} download>
+              📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
+            </a>
+          ))}
+        </div>
+      )}
+      {sent && <div className="success">{sent}</div>}
       {replying && (
-        <ReplyBox
-          message={m}
-          all={replying === 'all'}
-          onCancel={() => setReplying(null)}
-          onSent={() => setReplying(null)}
+        <Composer
+          key={replying}
+          mode={replying}
+          original={m}
+          onClose={() => setReplying(null)}
+          onSent={(msg) => {
+            setReplying(null);
+            setSent(msg);
+            setTimeout(() => setSent(null), 6000);
+          }}
         />
       )}
       <iframe
@@ -362,72 +408,5 @@ function Reader({
         onLoad={fit}
       />
     </div>
-  );
-}
-
-function ReplyBox({
-  message,
-  all,
-  onCancel,
-  onSent,
-}: {
-  message: Full;
-  all: boolean;
-  onCancel: () => void;
-  onSent: () => void;
-}) {
-  const me = message.accountAddress.toLowerCase();
-  const initialTo = message.fromAddress ?? '';
-  const initialCc = all
-    ? [...message.to, ...message.cc]
-        .map((a) => a.address)
-        .filter((a, i, arr) => a !== me && a !== initialTo && arr.indexOf(a) === i)
-        .join(', ')
-    : '';
-  const [to, setTo] = useState(initialTo);
-  const [cc, setCc] = useState(initialCc);
-  const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
-
-  async function send(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api(`/mail/messages/${message.id}/reply`, { text, replyAll: all, to, cc });
-      setSent(true);
-      setTimeout(onSent, 1500);
-    } catch (err) {
-      setError((err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (sent) return <div className="success">Resposta enviada a partir de {message.accountAddress}.</div>;
-
-  return (
-    <form className="reply" onSubmit={send}>
-      <div className="muted small">
-        De: <strong>{message.accountAddress}</strong>
-      </div>
-      <label htmlFor="reply-to">Para</label>
-      <input id="reply-to" value={to} onChange={(e) => setTo(e.target.value)} required />
-      <label htmlFor="reply-cc">Cc</label>
-      <input id="reply-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="(opcional)" />
-      <label htmlFor="reply-text">Mensagem</label>
-      <textarea id="reply-text" rows={7} value={text} onChange={(e) => setText(e.target.value)} required autoFocus />
-      {error && <div className="error">{error}</div>}
-      <div style={{ display: 'flex', gap: 8 }}>
-        <button type="submit" className="small-primary" disabled={busy}>
-          {busy ? 'A enviar…' : 'Enviar'}
-        </button>
-        <button type="button" className="secondary" onClick={onCancel}>
-          Cancelar
-        </button>
-      </div>
-    </form>
   );
 }

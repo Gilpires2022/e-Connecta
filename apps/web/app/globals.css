@@ -621,3 +621,222 @@ textarea {
     display: none;
   }
 }
+
+/* ---------- Escrever e assinaturas ---------- */
+.composer {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 14px;
+}
+
+.composer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.composer-grid {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 6px 10px;
+  align-items: center;
+}
+
+.composer-grid label {
+  margin: 0;
+  font-size: 13px;
+}
+
+.composer-grid input,
+.composer-grid select {
+  padding: 8px 10px;
+  font-size: 14px;
+}
+
+.composer-text {
+  margin-top: 10px;
+}
+
+.composer-sig {
+  margin-top: 10px;
+  border-top: 1px dashed var(--border);
+  padding-top: 10px;
+}
+
+.composer-sig-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.composer-sig-head label {
+  margin: 0;
+}
+
+.composer-sig-head select {
+  width: auto;
+  padding: 6px 10px;
+  font-size: 14px;
+}
+
+.sig-preview {
+  background: var(--bg);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.sig-logos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+
+.sig-logos img {
+  max-width: 100%;
+  height: auto;
+  background: #fff;
+  border-radius: 4px;
+}
+
+.composer-atts,
+.attachments {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+}
+
+.file-btn {
+  display: inline-block;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.att-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--surface);
+}
+
+.att-chip button {
+  width: auto;
+  margin: 0;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+}
+
+.keep-atts,
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  margin: 0;
+}
+
+.keep-atts input,
+.check input {
+  width: auto;
+}
+
+.composer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.sig-list {
+  display: grid;
+  gap: 16px;
+}
+
+.sig-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.sig-card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.sig-images {
+  display: grid;
+  gap: 8px;
+}
+
+.sig-image {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.sig-image img {
+  background: #fff;
+  border-radius: 4px;
+}
+
+.sig-image-ctrl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.sig-image-ctrl input {
+  width: 80px;
+  padding: 6px 8px;
+}
+
+.sig-image-ctrl button {
+  padding: 5px 9px;
+  font-size: 13px;
+}
+
+.sig-accounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+@media (max-width: 900px) {
+  .sig-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .composer-grid {
+    grid-template-columns: 1fr;
+  }
+}

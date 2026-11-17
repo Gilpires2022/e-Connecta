@@ -1,9 +1,17 @@
 import { ImapFlow, ListResponse, MessageStructureObject } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import nodemailer from 'nodemailer';
-import MailComposer from 'nodemailer/lib/mail-composer';
 import { explainMailError } from '../../accounts/imap-smtp';
-import { FetchedBody, MailProvider, MAX_INLINE_BYTES, OutgoingReply, SyncedMessage } from '../types';
+import {
+  AttachmentData,
+  AttachmentInfo,
+  buildMime,
+  FetchedBody,
+  MailOptions,
+  MailProvider,
+  MAX_INLINE_BYTES,
+  SyncedMessage,
+} from '../types';
 
 export interface ImapSettings {
   imapHost: string;
@@ -101,8 +109,10 @@ export class ImapProvider implements MailProvider {
     const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
     if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
     const parsed = await simpleParser(msg.source);
+    const isInlineImage = (a: (typeof parsed.attachments)[number]) =>
+      Boolean(a.contentId) && a.contentType.startsWith('image/') && a.contentDisposition !== 'attachment';
     const inline = parsed.attachments
-      .filter((a) => a.contentId && a.contentType.startsWith('image/') && a.size <= MAX_INLINE_BYTES)
+      .filter((a) => isInlineImage(a) && a.size <= MAX_INLINE_BYTES)
       .map((a) => ({
         cid: a.contentId!.replace(/[<>]/g, ''),
         dataUri: `data:${a.contentType};base64,${a.content.toString('base64')}`,
@@ -112,10 +122,31 @@ export class ImapProvider implements MailProvider {
       html: parsed.html || undefined,
       text: parsed.text || undefined,
       inline,
-      hasAttachments: parsed.attachments.some((a) => !a.contentId || a.contentDisposition === 'attachment'),
+      // O id de cada anexo é a sua posição na mensagem (estável enquanto a mensagem existir).
+      attachments: parsed.attachments
+        .map((a, idx) => ({ a, idx }))
+        .filter(({ a }) => !isInlineImage(a))
+        .map(({ a, idx }): AttachmentInfo => ({
+          id: String(idx),
+          filename: a.filename || 'anexo',
+          contentType: a.contentType,
+          size: a.size,
+        })),
       messageIdHeader: parsed.messageId,
       references: Array.isArray(refs) ? refs.join(' ') : refs,
     };
+  }
+
+  async downloadAttachment(providerId: string, attId: string): Promise<AttachmentData> {
+    const { uid } = parseId(providerId);
+    const c = await this.open();
+    await c.mailboxOpen(INBOX, { readOnly: true });
+    const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
+    if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
+    const parsed = await simpleParser(msg.source);
+    const a = parsed.attachments[Number(attId)];
+    if (!a) throw new Error('Anexo não encontrado.');
+    return { filename: a.filename || 'anexo', contentType: a.contentType, data: a.content };
   }
 
   private async flags(providerId: string, flag: string, on: boolean) {
@@ -167,18 +198,10 @@ export class ImapProvider implements MailProvider {
     return this.move(id, '\\Trash', ['Trash', 'Lixo', 'Deleted Items', 'Deleted Messages']);
   }
 
-  async sendReply(_id: string, _threadId: string | null, r: OutgoingReply) {
-    const mail = {
-      from: r.from,
-      to: r.to,
-      cc: r.cc.length ? r.cc : undefined,
-      subject: r.subject,
-      text: r.text,
-      html: r.html,
-      inReplyTo: r.inReplyTo,
-      references: r.references,
-    };
-    const raw = await new MailComposer(mail).compile().build();
+  /** Limite típico dos alojamentos cPanel. */
+  readonly maxSendBytes = 25 * 1024 * 1024;
+
+  async send(mail: MailOptions) {
     const transport = nodemailer.createTransport({
       host: this.s.smtpHost,
       port: this.s.smtpPort,
@@ -188,17 +211,15 @@ export class ImapProvider implements MailProvider {
       tls: { rejectUnauthorized: true },
     });
     try {
-      await transport.sendMail({
-        envelope: { from: r.from.address, to: [...r.to, ...r.cc].map((a) => a.address) },
-        raw,
-      });
+      await transport.sendMail(mail);
     } catch (err) {
       throw new Error(`SMTP: ${explainMailError(err, this.s.smtpHost)}`);
     } finally {
       transport.close();
     }
-    // Guardar uma cópia em "Enviados", como faria o webmail.
+    // Guardar uma cópia em "Enviados", como faria o webmail (com Bcc, só visível para si).
     try {
+      const raw = await buildMime(mail, true);
       const sent = await this.special('\\Sent', ['Sent', 'Enviados', 'Sent Items', 'Sent Messages']);
       const c = await this.open();
       await c.append(sent, raw, ['\\Seen']);

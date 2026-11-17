@@ -15,7 +15,8 @@ import { downloadImage } from './images';
 import { GmailProvider } from './providers/gmail';
 import { GraphProvider } from './providers/graph';
 import { ImapProvider } from './providers/imap';
-import { Address, MailProvider, mapLimit, OutgoingReply } from './types';
+import { SignaturesService, signatureHtml } from './signatures.service';
+import { Address, AttachmentData, AttachmentInfo, MailOptions, MailProvider, mapLimit } from './types';
 
 /** Quantas mensagens da caixa de entrada sincronizar por conta. */
 const SYNC_LIMIT = 75;
@@ -23,6 +24,8 @@ const SYNC_LIMIT = 75;
 const SYNC_EVERY_MS = 3 * 60 * 1000;
 /** Quantas mensagens novas descarregar logo (corpo e imagens) em cada sincronização. */
 const PREFETCH_PER_SYNC = 15;
+/** Tamanho máximo de cada ficheiro anexado. */
+const MAX_UPLOAD = 20 * 1024 * 1024;
 
 type Action = 'read' | 'unread' | 'star' | 'unstar' | 'archive' | 'trash';
 
@@ -50,6 +53,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly prisma: PrismaService,
     private readonly accounts: AccountsService,
+    private readonly signatures: SignaturesService,
   ) {}
 
   onModuleInit() {
@@ -285,7 +289,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         bodyText: body.text ?? null,
         bodyFetchedAt: new Date(),
         snippet: m.snippet || snippetOf(body.html, body.text),
-        ...(body.hasAttachments ? { hasAttachments: true } : {}),
+        attachments: body.attachments as unknown as Prisma.InputJsonValue,
+        ...(body.attachments.length ? { hasAttachments: true } : {}),
         ...(body.messageIdHeader ? { messageIdHeader: body.messageIdHeader } : {}),
         ...(body.references ? { references: body.references } : {}),
       },
@@ -310,6 +315,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       isRead: true,
       isStarred: m.isStarred,
       hasAttachments: m.hasAttachments,
+      attachments: (m.attachments as unknown as AttachmentInfo[]) ?? [],
       html: m.bodyHtml ?? '',
     };
   }
@@ -348,65 +354,236 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  // ---------- Responder ----------
+  // ---------- Anexos recebidos ----------
 
-  async reply(
-    userId: string,
-    id: string,
-    input: { text: unknown; replyAll: unknown; to?: unknown; cc?: unknown },
-  ): Promise<void> {
-    const text = typeof input.text === 'string' ? input.text.trim() : '';
-    if (!text) throw new BadRequestException('Escreva a resposta antes de enviar.');
-    const m0 = await this.own(userId, id);
-    const m = m0.bodyFetchedAt ? m0 : await this.loadBody(m0.account, m0);
-    const me = m0.account.address.toLowerCase();
-    const parseList = (v: unknown): Address[] | null =>
-      typeof v === 'string'
-        ? v
-            .split(/[,;]/)
-            .map((s) => s.trim().toLowerCase())
-            .filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
-            .map((address) => ({ address }))
-        : null;
+  async attachment(userId: string, id: string, attId: string): Promise<AttachmentData> {
+    const m = await this.own(userId, id);
+    const known = ((m.attachments as unknown as AttachmentInfo[]) ?? []).some((a) => a.id === attId);
+    if (!known) throw new NotFoundException('Anexo não encontrado.');
+    return this.withProvider(m.account, (p) => p.downloadAttachment(m.providerId, attId));
+  }
 
-    const origTo = (m.toList as unknown as Address[]) ?? [];
-    const origCc = (m.ccList as unknown as Address[]) ?? [];
-    let to: Address[] = m.fromAddress ? [{ address: m.fromAddress, name: m.fromName ?? undefined }] : [];
-    let cc: Address[] = [];
-    if (input.replyAll === true) {
-      const seen = new Set([me, ...to.map((a) => a.address)]);
-      cc = [...origTo, ...origCc].filter((a) => !seen.has(a.address) && (seen.add(a.address), true));
+  // ---------- Ficheiros carregados para anexar ----------
+
+  async upload(userId: string, file: Express.Multer.File | undefined) {
+    if (!file) throw new BadRequestException('Escolha um ficheiro.');
+    if (file.size > MAX_UPLOAD) throw new BadRequestException('Cada ficheiro pode ter no máximo 20 MB.');
+    // Limpa ficheiros esquecidos com mais de 1 dia.
+    await this.prisma.upload.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+    const u = await this.prisma.upload.create({
+      data: {
+        userId,
+        filename: file.originalname.slice(0, 200) || 'anexo',
+        contentType: file.mimetype || 'application/octet-stream',
+        size: file.size,
+        data: new Uint8Array(file.buffer),
+      },
+    });
+    return { id: u.id, filename: u.filename, size: u.size, contentType: u.contentType };
+  }
+
+  async removeUpload(userId: string, id: string) {
+    await this.prisma.upload.deleteMany({ where: { id, userId } });
+  }
+
+  // ---------- Escrever, responder e reencaminhar ----------
+
+  /** Contas de onde se pode enviar e a assinatura sugerida para cada uma. */
+  async composeOptions(userId: string) {
+    const signatures = await this.signatures.list(userId);
+    const accounts = await this.prisma.emailAccount.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, address: true, provider: true, defaultSignatureId: true },
+    });
+    return { accounts, signatures };
+  }
+
+  private parseList(v: unknown): Address[] {
+    if (typeof v !== 'string') return [];
+    const out: Address[] = [];
+    for (const raw of v.split(/[,;\n]/)) {
+      const s = raw.trim();
+      if (!s) continue;
+      const m = s.match(/<([^>]+)>/);
+      const address = (m ? m[1]! : s).trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        throw new BadRequestException(`Endereço inválido: ${s}`);
+      }
+      out.push({ address });
     }
-    to = parseList(input.to) ?? to;
-    cc = parseList(input.cc) ?? cc;
-    if (!to.length) throw new BadRequestException('Indique pelo menos um destinatário.');
+    return out;
+  }
 
-    const subject = /^(re|res|ans):/i.test(m.subject) ? m.subject : `Re: ${m.subject}`;
-    const when = m.receivedAt.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });
-    const who = m.fromName ? `${m.fromName} <${m.fromAddress}>` : (m.fromAddress ?? '');
+  /**
+   * Monta e envia uma mensagem: texto + assinatura escolhida (com logótipos) + citação + anexos.
+   * Usado por "Escrever", "Responder", "Responder a todos" e "Reencaminhar".
+   */
+  private async deliver(
+    userId: string,
+    account: EmailAccount,
+    input: Record<string, unknown>,
+    extra: {
+      to: Address[];
+      cc: Address[];
+      subject: string;
+      quoteHtml?: string;
+      quoteText?: string;
+      inReplyTo?: string;
+      references?: string;
+      threadId?: string | null;
+      forwarded?: AttachmentData[];
+    },
+  ) {
+    const text = typeof input.text === 'string' ? input.text.replace(/\r\n/g, '\n') : '';
+    const bcc = this.parseList(input.bcc);
+    if (!extra.to.length && !extra.cc.length && !bcc.length) {
+      throw new BadRequestException('Indique pelo menos um destinatário.');
+    }
+    if (!extra.subject.trim()) throw new BadRequestException('Escreva um assunto.');
+    if (!text.trim() && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
+
+    const sig = await this.signatures.forSending(userId, input.signatureId, input.signatureText);
+    const uploadIds = Array.isArray(input.uploadIds)
+      ? (input.uploadIds as unknown[]).filter((x): x is string => typeof x === 'string')
+      : [];
+    const uploads = uploadIds.length
+      ? await this.prisma.upload.findMany({ where: { userId, id: { in: uploadIds } } })
+      : [];
+
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const original = (m.bodyHtml ?? '').replace(/src="__CONNECTA_IMG__\/[0-9a-f]+"/g, 'src=""');
+    const sigHtml = sig ? signatureHtml(sig.text, sig.images, (id) => `cid:sig-${id}@connecta`) : '';
     const html =
-      `<div style="white-space:pre-wrap">${esc(text)}</div><br>` +
-      `<div>Em ${esc(when)}, ${esc(who)} escreveu:</div>` +
-      `<blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">${original}</blockquote>`;
-    const quotedText = (m.bodyText ?? snippetOf(m.bodyHtml ?? '', undefined))
-      .split('\n')
-      .map((l) => `> ${l}`)
+      `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px">` +
+      `<div style="white-space:pre-wrap">${esc(text)}</div>` +
+      (sigHtml ? `<br>${sigHtml}` : '') +
+      (extra.quoteHtml ? `<br>${extra.quoteHtml}` : '') +
+      `</div>`;
+    const plain = [text, sig ? `\n${sig.text}` : '', extra.quoteText ? `\n${extra.quoteText}` : '']
+      .filter(Boolean)
       .join('\n');
 
-    const reply: OutgoingReply = {
-      from: { address: m0.account.address, name: m0.account.displayName ?? undefined },
-      to,
-      cc,
-      subject,
-      text: `${text}\n\nEm ${when}, ${who} escreveu:\n${quotedText}`,
+    const attachments: NonNullable<MailOptions['attachments']> = [
+      ...(sig?.files ?? []).map((f) => ({
+        filename: f.filename,
+        content: Buffer.from(f.data),
+        contentType: f.contentType,
+        cid: `sig-${f.id}@connecta`,
+      })),
+      ...uploads.map((u) => ({ filename: u.filename, content: Buffer.from(u.data), contentType: u.contentType })),
+      ...(extra.forwarded ?? []).map((a) => ({ filename: a.filename, content: a.data, contentType: a.contentType })),
+    ];
+
+    const mail: MailOptions = {
+      from: { address: account.address, name: account.displayName ?? 'Gilberto Pires' },
+      to: extra.to,
+      cc: extra.cc.length ? extra.cc : undefined,
+      bcc: bcc.length ? bcc : undefined,
+      subject: extra.subject,
+      text: plain,
       html,
+      attachments,
+      inReplyTo: extra.inReplyTo,
+      references: extra.references,
+    };
+    await this.withProvider(account, async (p) => {
+      const total = attachments.reduce((n, a) => n + ((a.content as Buffer | undefined)?.length ?? 0), 0);
+      if (total * 1.37 > p.maxSendBytes) {
+        throw new BadRequestException(
+          `Os anexos são grandes demais para ${account.address} (máximo ~${Math.floor(p.maxSendBytes / 1.37 / 1024 / 1024)} MB).`,
+        );
+      }
+      await p.send(mail, extra.threadId ?? null);
+    });
+    if (uploads.length) await this.prisma.upload.deleteMany({ where: { id: { in: uploads.map((u) => u.id) } } });
+  }
+
+  private async ownAccount(userId: string, accountId: unknown): Promise<EmailAccount> {
+    if (typeof accountId !== 'string') throw new BadRequestException('Escolha a conta de onde envia.');
+    const a = await this.prisma.emailAccount.findFirst({ where: { id: accountId, userId } });
+    if (!a) throw new BadRequestException('Conta de envio desconhecida.');
+    return a;
+  }
+
+  /** Citação da mensagem original (imagens do Connecta retiradas). */
+  private quote(m: EmailMessage, kind: 'reply' | 'forward') {
+    const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const when = m.receivedAt.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });
+    const who = m.fromName ? `${m.fromName} <${m.fromAddress}>` : (m.fromAddress ?? '');
+    const body = (m.bodyHtml ?? '').replace(/<img[^>]*src="__CONNECTA_IMG__\/[0-9a-f]+"[^>]*>/g, '');
+    const fmt = (l: Address[]) => l.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(', ');
+    const plainBody = m.bodyText ?? snippetOf(m.bodyHtml ?? '', undefined);
+    if (kind === 'reply') {
+      return {
+        html:
+          `<div>Em ${esc(when)}, ${esc(who)} escreveu:</div>` +
+          `<blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">${body}</blockquote>`,
+        text: `Em ${when}, ${who} escreveu:\n${plainBody
+          .split('\n')
+          .map((l) => `> ${l}`)
+          .join('\n')}`,
+      };
+    }
+    const head = [
+      '---------- Mensagem reencaminhada ----------',
+      `De: ${who}`,
+      `Data: ${when}`,
+      `Assunto: ${m.subject}`,
+      `Para: ${fmt(m.toList as unknown as Address[])}`,
+      ...((m.ccList as unknown as Address[]).length ? [`Cc: ${fmt(m.ccList as unknown as Address[])}`] : []),
+    ];
+    return {
+      html: `<div>${head.map(esc).join('<br>')}</div><br>${body}`,
+      text: `${head.join('\n')}\n\n${plainBody}`,
+    };
+  }
+
+  async send(userId: string, input: Record<string, unknown>) {
+    const account = await this.ownAccount(userId, input.accountId);
+    await this.deliver(userId, account, input, {
+      to: this.parseList(input.to),
+      cc: this.parseList(input.cc),
+      subject: typeof input.subject === 'string' ? input.subject : '',
+    });
+  }
+
+  async reply(userId: string, id: string, input: Record<string, unknown>) {
+    const m0 = await this.own(userId, id);
+    const m = m0.bodyFetchedAt ? m0 : await this.loadBody(m0.account, m0);
+    const account = input.accountId ? await this.ownAccount(userId, input.accountId) : m0.account;
+    const q = this.quote(m, 'reply');
+    await this.deliver(userId, account, input, {
+      to: this.parseList(input.to),
+      cc: this.parseList(input.cc),
+      subject: /^(re|res|ans):/i.test(m.subject) ? m.subject : `Re: ${m.subject}`,
+      quoteHtml: q.html,
+      quoteText: q.text,
       inReplyTo: m.messageIdHeader ?? undefined,
       references: [m.references, m.messageIdHeader].filter(Boolean).join(' ') || undefined,
-    };
-    // Para o Graph, o texto vai sem citação (o próprio Graph acrescenta-a).
-    if (m0.account.provider === 'microsoft') reply.text = text;
-    await this.withProvider(m0.account, (p) => p.sendReply(m.providerId, m.threadId, reply));
+      // O fio do Gmail só se mantém se a resposta sair da mesma conta.
+      threadId: account.id === m0.accountId ? m.threadId : null,
+    });
+  }
+
+  async forward(userId: string, id: string, input: Record<string, unknown>) {
+    const m0 = await this.own(userId, id);
+    const m = m0.bodyFetchedAt ? m0 : await this.loadBody(m0.account, m0);
+    const account = input.accountId ? await this.ownAccount(userId, input.accountId) : m0.account;
+    const q = this.quote(m, 'forward');
+    const keep = input.includeAttachments !== false;
+    const atts = keep ? ((m.attachments as unknown as AttachmentInfo[]) ?? []) : [];
+    const forwarded = await this.withProvider(m0.account, async (p) => {
+      const out: AttachmentData[] = [];
+      for (const a of atts) out.push(await p.downloadAttachment(m.providerId, a.id));
+      return out;
+    });
+    await this.deliver(userId, account, input, {
+      to: this.parseList(input.to),
+      cc: this.parseList(input.cc),
+      subject: /^(fwd?|enc|rv):/i.test(m.subject) ? m.subject : `Fwd: ${m.subject}`,
+      quoteHtml: q.html,
+      quoteText: q.text,
+      forwarded,
+    });
   }
 }

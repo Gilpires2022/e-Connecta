@@ -1,3 +1,15 @@
+import type Mail from 'nodemailer/lib/mailer';
+
+export type MailOptions = Mail.Options;
+
+/** Gera o ficheiro MIME, mantendo o cabeçalho Bcc (Gmail e Microsoft precisam dele para enviar). */
+export async function buildMime(mail: MailOptions, keepBcc: boolean): Promise<Buffer> {
+  const { default: MailComposer } = await import('nodemailer/lib/mail-composer');
+  const node = new MailComposer(mail).compile();
+  (node as unknown as { keepBcc: boolean }).keepBcc = keepBcc;
+  return node.build();
+}
+
 export interface Address {
   name?: string;
   address: string;
@@ -27,25 +39,26 @@ export interface InlineImage {
   dataUri: string;
 }
 
+/** Anexo de uma mensagem recebida (só metadados; o conteúdo é pedido ao descarregar). */
+export interface AttachmentInfo {
+  id: string;
+  filename: string;
+  contentType: string;
+  size: number;
+}
+
+export interface AttachmentData {
+  filename: string;
+  contentType: string;
+  data: Buffer;
+}
+
 export interface FetchedBody {
   html?: string;
   text?: string;
   inline: InlineImage[];
-  hasAttachments?: boolean;
+  attachments: AttachmentInfo[];
   messageIdHeader?: string;
-  references?: string;
-}
-
-export interface OutgoingReply {
-  from: Address;
-  to: Address[];
-  cc: Address[];
-  subject: string;
-  /** Texto escrito pelo utilizador. */
-  text: string;
-  /** Mesmo texto em HTML, já com a citação da mensagem original. */
-  html: string;
-  inReplyTo?: string;
   references?: string;
 }
 
@@ -53,11 +66,15 @@ export interface OutgoingReply {
 export interface MailProvider {
   listInbox(limit: number): Promise<SyncedMessage[]>;
   fetchBody(providerId: string): Promise<FetchedBody>;
+  downloadAttachment(providerId: string, attachmentId: string): Promise<AttachmentData>;
   setRead(providerId: string, read: boolean): Promise<void>;
   setStarred(providerId: string, starred: boolean): Promise<void>;
   archive(providerId: string): Promise<void>;
   trash(providerId: string): Promise<void>;
-  sendReply(providerId: string, threadId: string | null, reply: OutgoingReply): Promise<void>;
+  /** Envia uma mensagem completa (texto, HTML, logótipos da assinatura e anexos). */
+  send(mail: MailOptions, threadId: string | null): Promise<void>;
+  /** Limite de tamanho da mensagem completa para este fornecedor (bytes). */
+  readonly maxSendBytes: number;
   close?(): Promise<void>;
 }
 

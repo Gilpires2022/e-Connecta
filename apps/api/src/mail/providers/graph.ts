@@ -1,10 +1,13 @@
 import {
   Address,
+  AttachmentData,
+  buildMime,
+  MailOptions,
+  AttachmentInfo,
   FetchedBody,
   InlineImage,
   MailProvider,
   MAX_INLINE_BYTES,
-  OutgoingReply,
   SyncedMessage,
 } from '../types';
 
@@ -37,10 +40,6 @@ function addr(r: GraphRecipient | undefined): Address | undefined {
 
 function addrs(list: GraphRecipient[] | undefined): Address[] {
   return (list ?? []).map(addr).filter((a): a is Address => Boolean(a));
-}
-
-function recipients(list: Address[]) {
-  return list.map((a) => ({ emailAddress: { address: a.address, name: a.name } }));
 }
 
 export class GraphProvider implements MailProvider {
@@ -94,17 +93,34 @@ export class GraphProvider implements MailProvider {
       prefer: 'outlook.body-content-type="html"',
     });
     const inline: InlineImage[] = [];
-    // Só vale a pena pedir os anexos se o HTML usa imagens incorporadas (cid:).
-    if (/cid:/i.test(m.body?.content ?? '')) {
+    const attachments: AttachmentInfo[] = [];
+    const usesCid = /cid:/i.test(m.body?.content ?? '');
+    if (m.hasAttachments || usesCid) {
+      // Primeiro só os metadados (rápido). contentId só existe em fileAttachment, por isso vem no pedido individual.
       const atts = await this.call<{
-        value: { contentId?: string; contentType?: string; contentBytes?: string; isInline?: boolean; size?: number }[];
-      }>(`/messages/${id}/attachments`).catch(() => ({ value: [] }));
+        value: { id: string; name?: string; contentType?: string; isInline?: boolean; size?: number }[];
+      }>(`/messages/${id}/attachments?$select=id,name,contentType,isInline,size`).catch(() => ({ value: [] }));
       for (const a of atts.value) {
-        if (!a.contentId || !a.contentBytes || (a.size ?? 0) > MAX_INLINE_BYTES) continue;
-        inline.push({
-          cid: a.contentId.replace(/[<>]/g, ''),
-          dataUri: `data:${a.contentType ?? 'image/png'};base64,${a.contentBytes}`,
-        });
+        const isImage = (a.contentType ?? '').startsWith('image/');
+        if (usesCid && isImage && (a.isInline || !m.hasAttachments) && (a.size ?? 0) <= MAX_INLINE_BYTES) {
+          const full = await this.call<{ contentBytes?: string; contentId?: string }>(
+            `/messages/${id}/attachments/${a.id}`,
+          ).catch(() => undefined);
+          if (full?.contentBytes && full.contentId) {
+            inline.push({
+              cid: full.contentId.replace(/[<>]/g, ''),
+              dataUri: `data:${a.contentType};base64,${full.contentBytes}`,
+            });
+          }
+        }
+        if (!a.isInline) {
+          attachments.push({
+            id: a.id,
+            filename: a.name || 'anexo',
+            contentType: a.contentType ?? 'application/octet-stream',
+            size: a.size ?? 0,
+          });
+        }
       }
     }
     const isHtml = m.body?.contentType === 'html';
@@ -112,7 +128,20 @@ export class GraphProvider implements MailProvider {
       html: isHtml ? m.body?.content : undefined,
       text: isHtml ? undefined : m.body?.content,
       inline,
+      attachments,
       messageIdHeader: m.internetMessageId,
+    };
+  }
+
+  async downloadAttachment(id: string, attId: string): Promise<AttachmentData> {
+    const a = await this.call<{ name?: string; contentType?: string; contentBytes?: string }>(
+      `/messages/${id}/attachments/${attId}`,
+    );
+    if (!a.contentBytes) throw new Error('Este tipo de anexo (ex.: item do Outlook) ainda não pode ser descarregado.');
+    return {
+      filename: a.name || 'anexo',
+      contentType: a.contentType ?? 'application/octet-stream',
+      data: Buffer.from(a.contentBytes, 'base64'),
     };
   }
 
@@ -138,18 +167,22 @@ export class GraphProvider implements MailProvider {
     });
   }
 
-  async sendReply(id: string, _threadId: string | null, r: OutgoingReply) {
-    // O Graph acrescenta sozinho a citação da mensagem original; "comment" é só o texto novo.
-    const comment = r.text
-      .split('\n')
-      .map((l) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'))
-      .join('<br>');
-    await this.call(`/messages/${id}/reply`, {
+  /** O envio MIME do Graph aceita pedidos até 4 MB (em base64), ou seja ~3 MB de mensagem. */
+  readonly maxSendBytes = 2.9 * 1024 * 1024;
+
+  async send(mail: MailOptions) {
+    const raw = await buildMime(mail, true);
+    if (raw.length > this.maxSendBytes) {
+      throw new Error('Microsoft: a mensagem com anexos passa de 3 MB, o limite atual para o Hotmail. Retire ou reduza anexos.');
+    }
+    const res = await fetch(`${API}/sendMail`, {
       method: 'POST',
-      body: JSON.stringify({
-        message: { toRecipients: recipients(r.to), ccRecipients: recipients(r.cc) },
-        comment,
-      }),
+      headers: { authorization: `Bearer ${await this.token()}`, 'content-type': 'text/plain' },
+      body: raw.toString('base64'),
     });
+    if (!res.ok) {
+      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
+      throw new Error(`Microsoft: ${data.error?.message ?? `erro ${res.status}`}`);
+    }
   }
 }
