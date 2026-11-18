@@ -32,10 +32,10 @@ call pnpm db:migrate >nul 2>&1
 
 echo.
 echo  A arrancar o Connecta. Daqui a ~30 segundos abra no browser:
-echo      http://localhost:3000
+echo      http://localhost:3300
 echo.
 echo  NAO FECHE ESTA JANELA enquanto usa o Connecta.
 echo.
-start "" cmd /c "timeout /t 35 /nobreak >nul & start http://localhost:3000/caixa"
+start "" cmd /c "timeout /t 35 /nobreak >nul & start http://localhost:3300/caixa"
 call pnpm dev
 pause

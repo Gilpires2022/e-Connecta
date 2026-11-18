@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "pnpm -r --parallel --if-present dev",
+    "dev": "pnpm --parallel --filter @connecta/api --filter @connecta/web dev",
     "dev:web": "pnpm --filter @connecta/web dev",
     "dev:api": "pnpm --filter @connecta/api dev",
     "dev:desktop": "pnpm --filter @connecta/desktop tauri dev",
@@ -20,7 +20,8 @@
     "format:check": "prettier --check .",
     "db:up": "docker compose -p connecta --env-file .env -f infrastructure/docker/docker-compose.yml up -d",
     "db:migrate": "pnpm --filter @connecta/api db:deploy",
-    "chaves": "node scripts/configurar-chaves.mjs"
+    "chaves": "node scripts/configurar-chaves.mjs",
+    "dev:all": "pnpm -r --parallel --if-present dev"
   },
   "devDependencies": {
     "prettier": "^3.6.2",

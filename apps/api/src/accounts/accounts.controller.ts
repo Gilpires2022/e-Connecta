@@ -8,7 +8,7 @@ import type { OAuthProviderId } from './oauth-providers';
 type AuthedRequest = Request & { user: PublicUser };
 
 function webUrl(path: string): string {
-  return `${process.env.WEB_PUBLIC_URL ?? 'http://localhost:3000'}${path}`;
+  return `${process.env.WEB_PUBLIC_URL ?? 'http://localhost:3300'}${path}`;
 }
 
 @Controller()
