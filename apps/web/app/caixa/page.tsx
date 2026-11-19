@@ -133,11 +133,45 @@ function Caixa() {
     );
   }
 
+  /** Aviso curto no canto do ecrã (confirma que o botão funcionou). */
+  function toast(msg: string, ok = true) {
+    if (ok) {
+      setNotice(msg);
+      setTimeout(() => setNotice((n) => (n === msg ? null : n)), 4000);
+    } else setError(msg);
+  }
+
+  /** Tira a mensagem da lista e, se estava aberta, abre logo a seguinte. */
+  function removeAndAdvance(id: string) {
+    setItems((list) => {
+      const idx = list.findIndex((i) => i.id === id);
+      const next = list[idx + 1] ?? list[idx - 1] ?? null;
+      setSelected((sel) => (sel === id ? (next?.id ?? null) : sel));
+      return list.filter((i) => i.id !== id);
+    });
+  }
+
+  async function trashFromList(m: Item) {
+    removeAndAdvance(m.id);
+    try {
+      await api(`/mail/messages/${m.id}/trash`, {});
+      toast(`Apagado: ${m.subject || "(sem assunto)"}`);
+    } catch (e) {
+      toast((e as Error).message, false);
+    }
+    void load();
+  }
+
   const totalUnread = accounts.reduce((n, a) => n + a.unread, 0);
   const broken = accounts.filter((a) => a.status === 'error');
 
   return (
     <div className="mail">
+      {(notice || error) && (
+        <div className={`toast ${error ? "toast-error" : ""}`} role="status" onClick={() => setError(null)}>
+          {error ?? notice}
+        </div>
+      )}
       <aside className="mail-side">
         <button
           className="small-primary"
@@ -192,8 +226,7 @@ function Caixa() {
         >
           <input placeholder="Pesquisar remetente ou assunto…" value={q} onChange={(e) => setQ(e.target.value)} />
         </form>
-        {error && <div className="error">{error}</div>}
-        {notice && <div className="success" style={{ margin: 10 }}>{notice}</div>}
+
         {broken.map((a) => (
           <div key={a.id} className="error small">
             {label(a.address)}: {a.lastError}
@@ -230,6 +263,17 @@ function Caixa() {
                 </div>
                 <div className="snippet">{m.snippet}</div>
               </div>
+              <button
+                className="row-trash"
+                title="Apagar (mover para o lixo)"
+                aria-label={`Apagar ${m.subject}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void trashFromList(m);
+                }}
+              >
+                🗑
+              </button>
             </li>
           ))}
         </ul>
@@ -242,8 +286,7 @@ function Caixa() {
             onClose={() => setComposing(false)}
             onSent={(msg) => {
               setComposing(false);
-              setNotice(msg);
-              setTimeout(() => setNotice(null), 6000);
+              toast(msg);
             }}
           />
         ) : selected ? (
@@ -252,9 +295,10 @@ function Caixa() {
             id={selected}
             accountLabel={(a) => label(a)}
             onBack={() => setSelected(null)}
+            toast={toast}
             onChange={(change) => {
-              patch(selected, change);
-              if (change === null) setSelected(null);
+              if (change === null) removeAndAdvance(selected);
+              else patch(selected, change);
               void load();
             }}
           />
@@ -266,23 +310,33 @@ function Caixa() {
   );
 }
 
+const ACTION_DONE: Record<string, string> = {
+  archive: 'Mensagem arquivada.',
+  trash: 'Mensagem movida para o lixo.',
+  star: 'Estrela adicionada.',
+  unstar: 'Estrela retirada.',
+  unread: 'Marcada como não lida.',
+};
+
 function Reader({
   id,
   accountLabel,
   onBack,
   onChange,
+  toast,
 }: {
   id: string;
   accountLabel: (a: string) => string;
   onBack: () => void;
   onChange: (change: Partial<Item> | null) => void;
+  toast: (msg: string, ok?: boolean) => void;
 }) {
   const [m, setM] = useState<Full | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [replying, setReplying] = useState<ComposeMode | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
+  const top = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api<Full>(`/mail/messages/${id}`)
@@ -312,15 +366,24 @@ function Reader({
     if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
   }
 
+  function openComposer(mode: ComposeMode) {
+    setReplying(mode);
+    // Garante que a janela de escrita fica à vista, logo abaixo dos botões.
+    setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
+
   async function act(action: string, change: Partial<Item> | null) {
     setBusy(action);
     setError(null);
     try {
       await api(`/mail/messages/${id}/${action}`, {});
       if (m && change) setM({ ...m, ...change });
+      toast(ACTION_DONE[action] ?? 'Feito.');
       onChange(change);
     } catch (e) {
-      setError((e as Error).message);
+      const msg = (e as Error).message;
+      setError(msg);
+      toast(msg, false);
     } finally {
       setBusy(null);
     }
@@ -330,38 +393,53 @@ function Reader({
   if (!m) return <p className="muted pad">A abrir a mensagem…</p>;
 
   return (
-    <div className="reader">
+    <div className="reader" ref={top}>
       <div className="reader-actions">
-        <button className="secondary back" onClick={onBack}>
+        <button className="btn btn-back back" onClick={onBack}>
           ← Voltar
         </button>
-        <button className="secondary" onClick={() => setReplying('reply')}>
-          Responder
+        <button className={`btn btn-reply ${replying === 'reply' ? 'on' : ''}`} onClick={() => openComposer('reply')}>
+          ↩ Responder
         </button>
-        <button className="secondary" onClick={() => setReplying('all')}>
-          Responder a todos
-        </button>
-        <button className="secondary" onClick={() => setReplying('forward')}>
-          Reencaminhar
-        </button>
-        <button className="secondary" disabled={!!busy} onClick={() => act('archive', null)}>
-          {busy === 'archive' ? 'A arquivar…' : 'Arquivar'}
-        </button>
-        <button className="secondary" disabled={!!busy} onClick={() => act('trash', null)}>
-          {busy === 'trash' ? 'A apagar…' : 'Lixo'}
+        <button className={`btn btn-replyall ${replying === 'all' ? 'on' : ''}`} onClick={() => openComposer('all')}>
+          ↩↩ Responder a todos
         </button>
         <button
-          className="secondary"
+          className={`btn btn-forward ${replying === 'forward' ? 'on' : ''}`}
+          onClick={() => openComposer('forward')}
+        >
+          ↪ Reencaminhar
+        </button>
+        <button className="btn btn-archive" disabled={!!busy} onClick={() => act('archive', null)}>
+          {busy === 'archive' ? 'A arquivar…' : '🗄 Arquivar'}
+        </button>
+        <button className="btn btn-trash" disabled={!!busy} onClick={() => act('trash', null)}>
+          {busy === 'trash' ? 'A apagar…' : '🗑 Apagar'}
+        </button>
+        <button
+          className="btn btn-star"
           disabled={!!busy}
           onClick={() => act(m.isStarred ? 'unstar' : 'star', { isStarred: !m.isStarred })}
         >
           {m.isStarred ? '★ Tirar estrela' : '☆ Estrela'}
         </button>
-        <button className="secondary" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
-          Marcar não lida
+        <button className="btn btn-unread" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
+          ✉ Marcar não lida
         </button>
       </div>
       {error && <div className="error">{error}</div>}
+      {replying && (
+        <Composer
+          key={replying}
+          mode={replying}
+          original={m}
+          onClose={() => setReplying(null)}
+          onSent={(msg) => {
+            setReplying(null);
+            toast(msg);
+          }}
+        />
+      )}
       <h2 className="reader-subject">{m.subject || '(sem assunto)'}</h2>
       <div className="reader-meta">
         <div>
@@ -379,25 +457,16 @@ function Reader({
       {m.attachments.length > 0 && (
         <div className="attachments">
           {m.attachments.map((a) => (
-            <a key={a.id} className="att-chip" href={`/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`} download>
+            <a
+              key={a.id}
+              className="att-chip"
+              href={`/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`}
+              download
+            >
               📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
             </a>
           ))}
         </div>
-      )}
-      {sent && <div className="success">{sent}</div>}
-      {replying && (
-        <Composer
-          key={replying}
-          mode={replying}
-          original={m}
-          onClose={() => setReplying(null)}
-          onSent={(msg) => {
-            setReplying(null);
-            setSent(msg);
-            setTimeout(() => setSent(null), 6000);
-          }}
-        />
       )}
       <iframe
         ref={frame}

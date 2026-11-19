@@ -840,3 +840,130 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Botões coloridos (cada ação com a sua cor) ---------- */
+.btn {
+  width: auto;
+  margin: 0;
+  padding: 7px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: filter 0.15s, transform 0.05s;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.btn.on {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 0%, var(--text) 25%);
+}
+
+.btn-reply {
+  background: #2563eb;
+}
+
+.btn-replyall {
+  background: #4f46e5;
+}
+
+.btn-forward {
+  background: #7c3aed;
+}
+
+.btn-archive {
+  background: #0d9488;
+}
+
+.btn-trash {
+  background: #dc2626;
+}
+
+.btn-star {
+  background: #d97706;
+}
+
+.btn-unread {
+  background: #475569;
+}
+
+.btn-send {
+  background: #16a34a;
+  font-size: 14px;
+  padding: 8px 16px;
+}
+
+.btn-back {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
+/* Apagar diretamente na lista */
+.mail-row {
+  position: relative;
+}
+
+.row-trash {
+  width: auto;
+  margin: 0;
+  align-self: center;
+  padding: 6px 8px;
+  margin-right: 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font-size: 15px;
+  opacity: 0.35;
+  color: var(--text);
+}
+
+.mail-row:hover .row-trash,
+.mail-row.selected .row-trash {
+  opacity: 1;
+}
+
+.row-trash:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+/* Aviso no canto (confirma cada ação) */
+.toast {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #16a34a;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.2);
+  cursor: pointer;
+}
+
+.toast-error {
+  background: #dc2626;
+}
+
+@media (hover: none) {
+  .row-trash {
+    opacity: 1;
+  }
+}

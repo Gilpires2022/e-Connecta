@@ -220,10 +220,16 @@ export function Composer({
     <form className="composer" onSubmit={send}>
       <div className="composer-head">
         <strong>{TITLES[mode]}</strong>
-        <button type="button" className="secondary" onClick={onClose}>
-          Fechar
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || !accountId}>
+            {busy ? 'A enviar…' : '➤ Enviar'}
+          </button>
+          <button type="button" className="btn btn-back" onClick={onClose}>
+            ✕ Fechar
+          </button>
+        </div>
       </div>
+      {error && <div className="error">{error}</div>}
 
       <div className="composer-grid">
         <label htmlFor="c-from">De</label>
@@ -242,7 +248,7 @@ export function Composer({
         <div style={{ display: 'flex', gap: 8 }}>
           <input id="c-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="(opcional)" />
           {!showBcc && (
-            <button type="button" className="secondary" onClick={() => setShowBcc(true)}>
+            <button type="button" className="btn btn-back" onClick={() => setShowBcc(true)}>
               Bcc
             </button>
           )}
@@ -280,7 +286,7 @@ export function Composer({
             ))}
           </select>
           {sig && (
-            <button type="button" className="secondary" onClick={() => setEditSig((v) => !v)}>
+            <button type="button" className="btn btn-back" onClick={() => setEditSig((v) => !v)}>
               {editSig ? 'Fechar edição' : 'Editar só nesta mensagem'}
             </button>
           )}
@@ -325,12 +331,11 @@ export function Composer({
         )}
       </div>
 
-      {error && <div className="error">{error}</div>}
       <div className="composer-actions">
-        <button type="submit" className="small-primary" disabled={busy || uploading > 0 || !accountId}>
-          {busy ? 'A enviar…' : 'Enviar'}
+        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || !accountId}>
+          {busy ? 'A enviar…' : '➤ Enviar'}
         </button>
-        <button type="button" className="secondary" onClick={onClose}>
+        <button type="button" className="btn btn-back" onClick={onClose}>
           Cancelar
         </button>
       </div>
