@@ -589,7 +589,27 @@ textarea {
   margin-top: 12px;
 }
 
-@media (max-width: 900px) {
+/* Ecrãs médios (janela de portátil pela metade): mantém as 3 colunas, mais estreitas. */
+@media (max-width: 1100px) {
+  .mail {
+    grid-template-columns: 170px minmax(220px, 300px) 1fr;
+  }
+
+  .mail-side {
+    padding: 10px;
+  }
+
+  .mail-reader {
+    padding: 12px;
+  }
+
+  .topbar .who {
+    display: none;
+  }
+}
+
+/* Só em telemóvel é que a lista e a mensagem aparecem uma de cada vez. */
+@media (max-width: 640px) {
   .mail {
     grid-template-columns: 1fr;
     height: auto;
