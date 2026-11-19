@@ -1,7 +1,6 @@
 import {
   Address,
   AttachmentData,
-  buildMime,
   MailOptions,
   AttachmentInfo,
   FetchedBody,
@@ -167,22 +166,49 @@ export class GraphProvider implements MailProvider {
     });
   }
 
-  /** O envio MIME do Graph aceita pedidos até 4 MB (em base64), ou seja ~3 MB de mensagem. */
+  /** O pedido de envio do Graph aceita até 4 MB (anexos em base64), ou seja ~3 MB de mensagem. */
   readonly maxSendBytes = 2.9 * 1024 * 1024;
 
+  /**
+   * Envia em JSON, com os destinatários explícitos.
+   * (O envio em MIME do Graph ignorava o "Para" nas contas Outlook.com e mandava a mensagem
+   * para a própria conta — por isso não é usado.)
+   */
   async send(mail: MailOptions) {
-    const raw = await buildMime(mail, true);
-    if (raw.length > this.maxSendBytes) {
+    // O Connecta passa sempre listas de { address, name } (ver MailService.deliver).
+    const list = (v: MailOptions['to']): Address[] =>
+      ((Array.isArray(v) ? v.flat() : v ? [v] : []) as (string | { address: string; name?: string })[]).map((a) =>
+        typeof a === 'string' ? { address: a } : { address: a.address, name: a.name || undefined },
+      );
+    const rcpt = (v: MailOptions['to']) =>
+      list(v).map((a) => ({ emailAddress: { address: a.address, ...(a.name ? { name: a.name } : {}) } }));
+
+    const attachments = (mail.attachments ?? []).map((a) => {
+      const content = Buffer.isBuffer(a.content) ? a.content : Buffer.from(String(a.content ?? ''));
+      return {
+        '@odata.type': '#microsoft.graph.fileAttachment',
+        name: a.filename || 'anexo',
+        contentType: a.contentType || 'application/octet-stream',
+        contentBytes: content.toString('base64'),
+        ...(a.cid ? { contentId: a.cid, isInline: true } : {}),
+      };
+    });
+    const total = attachments.reduce((n, a) => n + a.contentBytes.length, 0);
+    if (total > 3.8 * 1024 * 1024) {
       throw new Error('Microsoft: a mensagem com anexos passa de 3 MB, o limite atual para o Hotmail. Retire ou reduza anexos.');
     }
-    const res = await fetch(`${API}/sendMail`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${await this.token()}`, 'content-type': 'text/plain' },
-      body: raw.toString('base64'),
-    });
-    if (!res.ok) {
-      const data = (await res.json().catch(() => ({}))) as { error?: { message?: string } };
-      throw new Error(`Microsoft: ${data.error?.message ?? `erro ${res.status}`}`);
+
+    const message = {
+      subject: mail.subject ?? '',
+      body: { contentType: 'HTML', content: String(mail.html ?? mail.text ?? '') },
+      toRecipients: rcpt(mail.to),
+      ccRecipients: rcpt(mail.cc),
+      bccRecipients: rcpt(mail.bcc),
+      ...(attachments.length ? { attachments } : {}),
+    };
+    if (!message.toRecipients.length && !message.ccRecipients.length && !message.bccRecipients.length) {
+      throw new Error('Microsoft: a mensagem não tem destinatários.');
     }
+    await this.call('/sendMail', { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
   }
 }
