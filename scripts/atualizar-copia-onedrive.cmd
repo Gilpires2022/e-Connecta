@@ -1,4 +1,5 @@
 @echo off
+chcp 65001 >nul
 rem Atualiza a copia de seguranca do codigo do Connecta no OneDrive.
 rem So copia o codigo guardado (git): nunca copia o .env, senhas, chaves nem a base de dados.
 title Atualizar copia do Connecta
