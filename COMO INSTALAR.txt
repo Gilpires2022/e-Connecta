@@ -21,10 +21,11 @@ para C:\dev\connecta, como em baixo.
 
 2. COPIAR O CODIGO PARA C:\dev\connecta
 ---------------------------------------
-Numa janela PowerShell:
+Copie esta pasta (sem a subpasta "Versões anteriores") para C:\dev\connecta.
+Depois, numa janela PowerShell:
 
-    git clone "<esta pasta>" C:\dev\connecta
     cd C:\dev\connecta
+    git init
     pnpm install
 
 
