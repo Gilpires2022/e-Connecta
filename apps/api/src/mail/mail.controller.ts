@@ -24,7 +24,8 @@ import { MailService } from './mail.service';
 import { SignaturesService } from './signatures.service';
 
 type AuthedRequest = Request & { user: PublicUser };
-const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash']);
+const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash', 'restore']);
+const FOLDER_SET = new Set(['inbox', 'sent', 'junk', 'trash']);
 
 @Controller('mail')
 @UseGuards(AuthGuard)
@@ -34,12 +35,14 @@ export class MailController {
   @Get('inbox')
   inbox(
     @Req() req: AuthedRequest,
+    @Query('folder') folder?: string,
     @Query('account') account?: string,
     @Query('unread') unread?: string,
     @Query('starred') starred?: string,
     @Query('q') q?: string,
   ) {
     return this.mail.list(req.user.id, {
+      folder: folder && FOLDER_SET.has(folder) ? (folder as 'inbox') : 'inbox',
       accountId: account || undefined,
       unread: unread === '1',
       starred: starred === '1',

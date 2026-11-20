@@ -22,7 +22,18 @@ interface Item {
   isRead: boolean;
   isStarred: boolean;
   hasAttachments: boolean;
+  folder: Folder;
+  toFirst: string | null;
 }
+
+type Folder = 'inbox' | 'sent' | 'junk' | 'trash';
+
+const FOLDER_LABEL: Record<Folder, string> = {
+  inbox: '📥 Caixa de entrada',
+  sent: '📤 Enviados',
+  junk: '⚠️ Lixo eletrónico',
+  trash: '🗑 Eliminados',
+};
 
 interface AccountInfo {
   id: string;
@@ -77,6 +88,8 @@ function Caixa() {
   const [accounts, setAccounts] = useState<AccountInfo[]>([]);
   const [account, setAccount] = useState<string>('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'starred'>('all');
+  const [folder, setFolder] = useState<Folder>('inbox');
+  const [folderCounts, setFolderCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
@@ -93,21 +106,25 @@ function Caixa() {
 
   const load = useCallback(async () => {
     const p = new URLSearchParams();
+    p.set('folder', folder);
     if (account) p.set('account', account);
     if (filter === 'unread') p.set('unread', '1');
     if (filter === 'starred') p.set('starred', '1');
     if (query) p.set('q', query);
     try {
-      const r = await api<{ messages: Item[]; accounts: AccountInfo[] }>(`/mail/inbox?${p.toString()}`);
+      const r = await api<{ messages: Item[]; accounts: AccountInfo[]; folders: Record<string, number> }>(
+        `/mail/inbox?${p.toString()}`,
+      );
       setItems(r.messages);
       setAccounts(r.accounts);
+      setFolderCounts(r.folders ?? {});
       setError(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoaded(true);
     }
-  }, [account, filter, query]);
+  }, [folder, account, filter, query]);
 
   useEffect(() => {
     void load();
@@ -151,15 +168,33 @@ function Caixa() {
     });
   }
 
-  async function trashFromList(m: Item) {
-    removeAndAdvance(m.id);
+  /** Ações rápidas diretamente na lista (sem abrir a mensagem). */
+  async function rowAction(m: Item, action: 'trash' | 'restore' | 'star' | 'unstar' | 'read' | 'unread') {
+    const removes = action === 'trash' || action === 'restore';
+    if (removes) removeAndAdvance(m.id);
+    else
+      patch(m.id, action === 'star' || action === 'unstar' ? { isStarred: action === 'star' } : { isRead: action === 'read' });
     try {
-      await api(`/mail/messages/${m.id}/trash`, {});
-      toast(`Apagado: ${m.subject || "(sem assunto)"}`);
+      await api(`/mail/messages/${m.id}/${action}`, {});
+      const done: Record<string, string> = {
+        trash: 'Movida para Eliminados.',
+        restore: 'Devolvida à caixa de entrada.',
+        star: 'Bandeira colocada.',
+        unstar: 'Bandeira retirada.',
+        read: 'Marcada como lida.',
+        unread: 'Marcada como não lida.',
+      };
+      toast(done[action]!);
     } catch (e) {
       toast((e as Error).message, false);
     }
     void load();
+  }
+
+  function chooseFolder(f: Folder) {
+    setFolder(f);
+    setSelected(null);
+    setComposing(false);
   }
 
   const totalUnread = accounts.reduce((n, a) => n + a.unread, 0);
@@ -187,6 +222,15 @@ function Caixa() {
           {syncing ? 'A atualizar…' : '↻ Atualizar'}
         </button>
         <nav className="mail-accounts">
+          {(Object.keys(FOLDER_LABEL) as Folder[]).map((f) => (
+            <button key={f} className={`side-item ${folder === f ? 'active' : ''}`} onClick={() => chooseFolder(f)}>
+              <span>{FOLDER_LABEL[f]}</span>
+              {f !== 'sent' && (folderCounts[f] ?? 0) > 0 && <span className="count">{folderCounts[f]}</span>}
+            </button>
+          ))}
+        </nav>
+        <div className="side-title muted small">Contas</div>
+        <nav className="mail-accounts">
           <button className={`side-item ${account === '' ? 'active' : ''}`} onClick={() => setAccount('')}>
             <span>Todas as contas</span>
             {totalUnread > 0 && <span className="count">{totalUnread}</span>}
@@ -210,7 +254,7 @@ function Caixa() {
         <div className="mail-filters">
           {(['all', 'unread', 'starred'] as const).map((f) => (
             <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
-              {f === 'all' ? 'Todas' : f === 'unread' ? 'Não lidas' : '★ Com estrela'}
+              {f === 'all' ? 'Todas' : f === 'unread' ? 'Não lidas' : '🚩 Com bandeira'}
             </button>
           ))}
         </div>
@@ -253,27 +297,57 @@ function Caixa() {
               <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
               <div className="mail-row-main">
                 <div className="mail-row-top">
-                  <span className="from">{m.fromName || m.fromAddress || '(sem remetente)'}</span>
+                  <span className="from">
+                    {m.folder === 'sent'
+                      ? `Para: ${m.toFirst ?? '—'}`
+                      : m.fromName || m.fromAddress || '(sem remetente)'}
+                  </span>
                   <span className="date">{when(m.receivedAt)}</span>
                 </div>
                 <div className="subject">
-                  {m.isStarred && <span className="star">★ </span>}
+                  {m.isStarred && <span title="Com bandeira">🚩 </span>}
                   {m.hasAttachments && <span title="Tem anexos">📎 </span>}
                   {m.subject || '(sem assunto)'}
                 </div>
                 <div className="snippet">{m.snippet}</div>
               </div>
-              <button
-                className="row-trash"
-                title="Apagar (mover para o lixo)"
-                aria-label={`Apagar ${m.subject}`}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  void trashFromList(m);
-                }}
-              >
-                🗑
-              </button>
+              <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                <button
+                  className={`row-btn ${m.isStarred ? 'on' : ''}`}
+                  title={m.isStarred ? 'Tirar a bandeira' : 'Pôr bandeira vermelha'}
+                  aria-label="Bandeira"
+                  onClick={() => void rowAction(m, m.isStarred ? 'unstar' : 'star')}
+                >
+                  {m.isStarred ? '🚩' : '⚐'}
+                </button>
+                <button
+                  className="row-btn"
+                  title={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
+                  aria-label={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
+                  onClick={() => void rowAction(m, m.isRead ? 'unread' : 'read')}
+                >
+                  {m.isRead ? '✉' : '📖'}
+                </button>
+                {m.folder === 'junk' || m.folder === 'trash' ? (
+                  <button
+                    className="row-btn"
+                    title="Devolver à caixa de entrada"
+                    aria-label="Restaurar"
+                    onClick={() => void rowAction(m, 'restore')}
+                  >
+                    ↩
+                  </button>
+                ) : (
+                  <button
+                    className="row-btn row-trash"
+                    title="Apagar (mover para Eliminados)"
+                    aria-label={`Apagar ${m.subject}`}
+                    onClick={() => void rowAction(m, 'trash')}
+                  >
+                    🗑
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
@@ -313,8 +387,9 @@ function Caixa() {
 const ACTION_DONE: Record<string, string> = {
   archive: 'Mensagem arquivada.',
   trash: 'Mensagem movida para o lixo.',
-  star: 'Estrela adicionada.',
-  unstar: 'Estrela retirada.',
+  star: 'Bandeira colocada.',
+  unstar: 'Bandeira retirada.',
+  restore: 'Devolvida à caixa de entrada.',
   unread: 'Marcada como não lida.',
 };
 
@@ -410,21 +485,29 @@ function Reader({
         >
           ↪ Reencaminhar
         </button>
-        <button className="btn btn-archive" disabled={!!busy} onClick={() => act('archive', null)}>
-          {busy === 'archive' ? 'A arquivar…' : '🗄 Arquivar'}
-        </button>
-        <button className="btn btn-trash" disabled={!!busy} onClick={() => act('trash', null)}>
-          {busy === 'trash' ? 'A apagar…' : '🗑 Apagar'}
-        </button>
+        {m.folder === 'junk' || m.folder === 'trash' ? (
+          <button className="btn btn-archive" disabled={!!busy} onClick={() => act('restore', null)}>
+            {busy === 'restore' ? 'A devolver…' : '↩ Devolver à caixa de entrada'}
+          </button>
+        ) : (
+          <>
+            <button className="btn btn-archive" disabled={!!busy} onClick={() => act('archive', null)}>
+              {busy === 'archive' ? 'A arquivar…' : '🗄 Arquivar'}
+            </button>
+            <button className="btn btn-trash" disabled={!!busy} onClick={() => act('trash', null)}>
+              {busy === 'trash' ? 'A apagar…' : '🗑 Apagar'}
+            </button>
+          </>
+        )}
         <button
           className="btn btn-star"
           disabled={!!busy}
           onClick={() => act(m.isStarred ? 'unstar' : 'star', { isStarred: !m.isStarred })}
         >
-          {m.isStarred ? '★ Tirar estrela' : '☆ Estrela'}
+          {m.isStarred ? '🚩 Tirar bandeira' : '⚐ Bandeira'}
         </button>
         <button className="btn btn-unread" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
-          ✉ Marcar não lida
+          ✉ Marcar como não lida
         </button>
       </div>
       {error && <div className="error">{error}</div>}

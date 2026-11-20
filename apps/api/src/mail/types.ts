@@ -10,6 +10,10 @@ export async function buildMime(mail: MailOptions, keepBcc: boolean): Promise<Bu
   return node.build();
 }
 
+/** Pastas que o Connecta mostra (unificadas entre todas as contas). */
+export type Folder = 'inbox' | 'sent' | 'junk' | 'trash';
+export const FOLDERS: Folder[] = ['inbox', 'sent', 'junk', 'trash'];
+
 export interface Address {
   name?: string;
   address: string;
@@ -64,13 +68,15 @@ export interface FetchedBody {
 
 /** O que cada fornecedor (Gmail, Microsoft, IMAP) sabe fazer. */
 export interface MailProvider {
-  listInbox(limit: number): Promise<SyncedMessage[]>;
+  listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]>;
   fetchBody(providerId: string): Promise<FetchedBody>;
   downloadAttachment(providerId: string, attachmentId: string): Promise<AttachmentData>;
   setRead(providerId: string, read: boolean): Promise<void>;
   setStarred(providerId: string, starred: boolean): Promise<void>;
   archive(providerId: string): Promise<void>;
   trash(providerId: string): Promise<void>;
+  /** Devolve à caixa de entrada (a partir do lixo eletrónico ou dos eliminados). */
+  restore(providerId: string, from: Folder): Promise<void>;
   /** Envia uma mensagem completa (texto, HTML, logótipos da assinatura e anexos). */
   send(mail: MailOptions, threadId: string | null): Promise<void>;
   /** Limite de tamanho da mensagem completa para este fornecedor (bytes). */

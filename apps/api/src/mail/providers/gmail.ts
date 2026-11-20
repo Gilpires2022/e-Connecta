@@ -5,6 +5,7 @@ import {
   MailOptions,
   AttachmentInfo,
   FetchedBody,
+  Folder,
   InlineImage,
   MailProvider,
   mapLimit,
@@ -69,9 +70,11 @@ export class GmailProvider implements MailProvider {
     return (await res.json()) as T;
   }
 
-  async listInbox(limit: number): Promise<SyncedMessage[]> {
+  async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
+    const label = { inbox: 'INBOX', sent: 'SENT', junk: 'SPAM', trash: 'TRASH' }[folder];
+    const extra = folder === 'junk' || folder === 'trash' ? '&includeSpamTrash=true' : '';
     const list = await this.call<{ messages?: { id: string }[] }>(
-      `/messages?labelIds=INBOX&maxResults=${limit}`,
+      `/messages?labelIds=${label}&maxResults=${limit}${extra}`,
     );
     const headers = ['From', 'To', 'Cc', 'Subject', 'Date', 'Message-ID', 'References']
       .map((h) => `metadataHeaders=${h}`)
@@ -167,6 +170,11 @@ export class GmailProvider implements MailProvider {
 
   async trash(id: string) {
     await this.call(`/messages/${id}/trash`, { method: 'POST' });
+  }
+
+  async restore(id: string, from: Folder) {
+    if (from === 'trash') await this.call(`/messages/${id}/untrash`, { method: 'POST' });
+    await this.modify(id, ['INBOX'], from === 'junk' ? ['SPAM'] : []);
   }
 
   async downloadAttachment(providerId: string, partId: string): Promise<AttachmentData> {

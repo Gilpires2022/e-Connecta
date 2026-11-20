@@ -17,7 +17,17 @@ import { GmailProvider } from './providers/gmail';
 import { GraphProvider } from './providers/graph';
 import { ImapProvider } from './providers/imap';
 import { SignaturesService, signatureHtml } from './signatures.service';
-import { Address, AttachmentData, AttachmentInfo, MailOptions, MailProvider, mapLimit } from './types';
+import {
+  Address,
+  AttachmentData,
+  AttachmentInfo,
+  Folder,
+  FOLDERS,
+  MailOptions,
+  MailProvider,
+  mapLimit,
+  SyncedMessage,
+} from './types';
 
 /** Quantas mensagens da caixa de entrada sincronizar por conta. */
 const SYNC_LIMIT = 75;
@@ -25,10 +35,12 @@ const SYNC_LIMIT = 75;
 const SYNC_EVERY_MS = 3 * 60 * 1000;
 /** Quantas mensagens novas descarregar logo (corpo e imagens) em cada sincronização. */
 const PREFETCH_PER_SYNC = 15;
+/** Quantas mensagens sincronizar nas outras pastas (enviados, lixo eletrónico, eliminados). */
+const OTHER_FOLDER_LIMIT = 40;
 /** Tamanho máximo de cada ficheiro anexado. */
 const MAX_UPLOAD = 20 * 1024 * 1024;
 
-type Action = 'read' | 'unread' | 'star' | 'unstar' | 'archive' | 'trash';
+type Action = 'read' | 'unread' | 'star' | 'unstar' | 'archive' | 'trash' | 'restore';
 
 export interface ListItem {
   id: string;
@@ -43,6 +55,9 @@ export interface ListItem {
   isRead: boolean;
   isStarred: boolean;
   hasAttachments: boolean;
+  folder: string;
+  /** Primeiro destinatário (para mostrar "Para:" nos Enviados). */
+  toFirst: string | null;
 }
 
 @Injectable()
@@ -138,48 +153,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   private async doSync(account: EmailAccount): Promise<void> {
     try {
-      const fresh = await this.withProvider(account, (p) => p.listInbox(SYNC_LIMIT));
-      const ids = new Set(fresh.map((m) => m.providerId));
-      for (const m of fresh) {
-        const data = {
-          threadId: m.threadId ?? null,
-          fromName: m.fromName ?? null,
-          fromAddress: m.fromAddress ?? null,
-          toList: m.to as unknown as Prisma.InputJsonValue,
-          ccList: m.cc as unknown as Prisma.InputJsonValue,
-          subject: m.subject,
-          receivedAt: m.receivedAt,
-          isRead: m.isRead,
-          isStarred: m.isStarred,
-          messageIdHeader: m.messageIdHeader ?? null,
-          folder: 'inbox',
-        };
-        await this.prisma.emailMessage.upsert({
-          where: { accountId_providerId: { accountId: account.id, providerId: m.providerId } },
-          create: {
-            accountId: account.id,
-            providerId: m.providerId,
-            ...data,
-            snippet: m.snippet,
-            hasAttachments: m.hasAttachments,
-            references: m.references ?? null,
-          },
-          // Não apagar o snippet/anexos que já foram calculados ao abrir a mensagem.
-          update: { ...data, ...(m.snippet ? { snippet: m.snippet } : {}), ...(m.hasAttachments ? { hasAttachments: true } : {}) },
-        });
-      }
-      // Mensagens que saíram da caixa de entrada noutro sítio (arquivadas/apagadas no webmail).
-      if (fresh.length) {
-        const oldest = fresh.reduce((d, m) => (m.receivedAt < d ? m.receivedAt : d), fresh[0]!.receivedAt);
-        const stale = await this.prisma.emailMessage.findMany({
-          where: { accountId: account.id, folder: 'inbox', receivedAt: { gte: oldest } },
-          select: { id: true, providerId: true },
-        });
-        const gone = stale.filter((s) => !ids.has(s.providerId)).map((s) => s.id);
-        if (gone.length) await this.prisma.emailMessage.deleteMany({ where: { id: { in: gone } } });
-      } else {
-        await this.prisma.emailMessage.deleteMany({ where: { accountId: account.id, folder: 'inbox' } });
-      }
+      await this.withProvider(account, async (p) => {
+        for (const folder of FOLDERS) {
+          const fresh = await p.listFolder(folder, folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT);
+          await this.store(account, folder, fresh);
+        }
+      });
       await this.prisma.emailAccount.update({
         where: { id: account.id },
         data: { lastSyncAt: new Date(), status: 'connected', lastError: null },
@@ -201,10 +180,59 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Guarda as mensagens de uma pasta e tira as que já lá não estão (movidas/apagadas noutro sítio). */
+  private async store(account: EmailAccount, folder: Folder, fresh: SyncedMessage[]) {
+    const ids = new Set(fresh.map((m) => m.providerId));
+    for (const m of fresh) {
+      const data = {
+        threadId: m.threadId ?? null,
+        fromName: m.fromName ?? null,
+        fromAddress: m.fromAddress ?? null,
+        toList: m.to as unknown as Prisma.InputJsonValue,
+        ccList: m.cc as unknown as Prisma.InputJsonValue,
+        subject: m.subject,
+        receivedAt: m.receivedAt,
+        isRead: m.isRead,
+        isStarred: m.isStarred,
+        messageIdHeader: m.messageIdHeader ?? null,
+      };
+      await this.prisma.emailMessage.upsert({
+        where: { accountId_folder_providerId: { accountId: account.id, folder, providerId: m.providerId } },
+        create: {
+          accountId: account.id,
+          folder,
+          providerId: m.providerId,
+          ...data,
+          snippet: m.snippet,
+          hasAttachments: m.hasAttachments,
+          references: m.references ?? null,
+        },
+        // Não apagar o snippet/anexos que já foram calculados ao abrir a mensagem.
+        update: {
+          ...data,
+          ...(m.snippet ? { snippet: m.snippet } : {}),
+          ...(m.hasAttachments ? { hasAttachments: true } : {}),
+        },
+      });
+    }
+    if (fresh.length) {
+      const oldest = fresh.reduce((d, m) => (m.receivedAt < d ? m.receivedAt : d), fresh[0]!.receivedAt);
+      const stale = await this.prisma.emailMessage.findMany({
+        where: { accountId: account.id, folder, receivedAt: { gte: oldest } },
+        select: { id: true, providerId: true },
+      });
+      const gone = stale.filter((x) => !ids.has(x.providerId)).map((x) => x.id);
+      if (gone.length) await this.prisma.emailMessage.deleteMany({ where: { id: { in: gone } } });
+    } else {
+      await this.prisma.emailMessage.deleteMany({ where: { accountId: account.id, folder } });
+    }
+  }
+
   /** Descarrega já o corpo e as imagens das mensagens novas ("na receção", secção 11). */
   private async prefetch(account: EmailAccount) {
     const pending = await this.prisma.emailMessage.findMany({
-      where: { accountId: account.id, bodyFetchedAt: null },
+      // Só caixa de entrada e enviados; o lixo eletrónico nunca é descarregado sozinho.
+      where: { accountId: account.id, bodyFetchedAt: null, folder: { in: ['inbox', 'sent'] } },
       orderBy: { receivedAt: 'desc' },
       take: PREFETCH_PER_SYNC,
     });
@@ -222,10 +250,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   async list(
     userId: string,
-    opts: { accountId?: string; unread?: boolean; starred?: boolean; q?: string; take?: number },
-  ): Promise<{ messages: ListItem[]; accounts: { id: string; address: string; provider: string; status: string; lastError: string | null; lastSyncAt: Date | null; unread: number }[] }> {
+    opts: { folder?: Folder; accountId?: string; unread?: boolean; starred?: boolean; q?: string; take?: number },
+  ): Promise<{ messages: ListItem[]; accounts: { id: string; address: string; provider: string; status: string; lastError: string | null; lastSyncAt: Date | null; unread: number }[]; folders: Record<string, number> }> {
     const where: Prisma.EmailMessageWhereInput = {
-      folder: 'inbox',
+      folder: opts.folder ?? 'inbox',
       account: { userId },
       ...(opts.accountId ? { accountId: opts.accountId } : {}),
       ...(opts.unread ? { isRead: false } : {}),
@@ -258,6 +286,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       _count: { _all: true },
     });
     const unread = new Map(unreadCounts.map((u) => [u.accountId, u._count._all]));
+    // Não lidas por pasta (para os números ao lado de cada pasta).
+    const folderCounts = await this.prisma.emailMessage.groupBy({
+      by: ['folder'],
+      where: { isRead: false, account: { userId }, ...(opts.accountId ? { accountId: opts.accountId } : {}) },
+      _count: { _all: true },
+    });
     return {
       messages: rows.map((m) => ({
         id: m.id,
@@ -272,8 +306,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         isRead: m.isRead,
         isStarred: m.isStarred,
         hasAttachments: m.hasAttachments,
+        folder: m.folder,
+        toFirst: (() => {
+          const t = ((m.toList as unknown as Address[]) ?? [])[0];
+          return t ? t.name || t.address : null;
+        })(),
       })),
       accounts: accounts.map((a) => ({ ...a, unread: unread.get(a.id) ?? 0 })),
+      folders: Object.fromEntries(folderCounts.map((f) => [f.folder, f._count._all])),
     };
   }
 
@@ -294,6 +334,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     if (body.html) ({ html, remote } = cleanHtml(body.html, body.inline));
     else html = textToHtml(body.text ?? '');
 
+    // No lixo eletrónico não se descarrega nada de fora (podem ser rastreadores ou burlas).
+    if (m.folder === 'junk') remote = [];
     await mapLimit(remote, 4, async ({ hash, url }) => {
       const exists = await this.prisma.remoteImage.findUnique({ where: { urlHash: hash }, select: { urlHash: true } });
       if (exists) return;
@@ -351,6 +393,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       isStarred: m.isStarred,
       hasAttachments: m.hasAttachments,
       attachments: (m.attachments as unknown as AttachmentInfo[]) ?? [],
+      folder: m.folder,
       html: m.bodyHtml ?? '',
     };
   }
@@ -381,6 +424,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
           break;
         case 'trash':
           await p.trash(m.providerId);
+          await this.prisma.emailMessage.delete({ where: { id } });
+          break;
+        case 'restore':
+          await p.restore(m.providerId, m.folder as Folder);
           await this.prisma.emailMessage.delete({ where: { id } });
           break;
         default:

@@ -987,3 +987,58 @@ textarea {
     opacity: 1;
   }
 }
+
+/* ---------- Fase 5: pastas e ações rápidas na lista ---------- */
+.side-title {
+  margin: 6px 10px 2px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 11px;
+}
+
+.row-actions {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding-right: 6px;
+}
+
+.row-btn {
+  width: auto;
+  margin: 0;
+  padding: 3px 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.2;
+  opacity: 0.35;
+}
+
+.mail-row:hover .row-btn,
+.mail-row.selected .row-btn,
+.row-btn.on {
+  opacity: 1;
+}
+
+.row-btn:hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.row-btn.on {
+  color: #dc2626;
+}
+
+.row-trash:hover {
+  background: #fee2e2;
+  border-color: #fecaca;
+}
+
+@media (hover: none) {
+  .row-btn {
+    opacity: 0.9;
+  }
+}

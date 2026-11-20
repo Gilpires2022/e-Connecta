@@ -7,6 +7,7 @@ import {
   AttachmentInfo,
   buildMime,
   FetchedBody,
+  Folder,
   MailOptions,
   MailProvider,
   MAX_INLINE_BYTES,
@@ -25,17 +26,30 @@ export interface ImapSettings {
 
 const INBOX = 'INBOX';
 
+type SpecialUse = '\\Archive' | '\\Trash' | '\\Sent' | '\\Junk';
+
+/** Pastas especiais e os nomes habituais quando o servidor não as marca. */
+const SPECIAL: Record<'archive' | Exclude<Folder, 'inbox'>, { use: SpecialUse; names: string[] }> = {
+  archive: { use: '\\Archive', names: ['Archive', 'Arquivo'] },
+  sent: { use: '\\Sent', names: ['Sent', 'Enviados', 'Sent Items', 'Sent Messages'] },
+  junk: { use: '\\Junk', names: ['Junk', 'Spam', 'Lixo Eletrónico', 'Junk E-mail'] },
+  trash: { use: '\\Trash', names: ['Trash', 'Lixo', 'Deleted Items', 'Deleted Messages'] },
+};
+
 function hasAttachment(s: MessageStructureObject | undefined): boolean {
   if (!s) return false;
   if (s.disposition === 'attachment') return true;
   return (s.childNodes ?? []).some(hasAttachment);
 }
 
-/** providerId = "INBOX:<uidValidity>:<uid>" */
-function parseId(id: string): { uid: number } {
-  const uid = Number(id.split(':').pop());
+/** providerId = "<pasta>:<uidValidity>:<uid>" (a pasta pode ser INBOX, INBOX.Sent, …). */
+function parseId(id: string): { uid: number; path: string } {
+  const parts = id.split(':');
+  const uid = Number(parts.pop());
+  parts.pop();
+  const path = parts.join(':') || INBOX;
   if (!uid) throw new Error('Identificador IMAP inválido.');
-  return { uid };
+  return { uid, path };
 }
 
 export class ImapProvider implements MailProvider {
@@ -69,9 +83,11 @@ export class ImapProvider implements MailProvider {
     this.client = null;
   }
 
-  async listInbox(limit: number): Promise<SyncedMessage[]> {
+  async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
+    const path = folder === 'inbox' ? INBOX : await this.findSpecial(SPECIAL[folder].use, SPECIAL[folder].names);
+    if (!path) return [];
     const c = await this.open();
-    const box = await c.mailboxOpen(INBOX, { readOnly: true });
+    const box = await c.mailboxOpen(path, { readOnly: true });
     if (!box.exists) return [];
     const from = Math.max(1, box.exists - limit + 1);
     const out: SyncedMessage[] = [];
@@ -85,11 +101,15 @@ export class ImapProvider implements MailProvider {
       const e = m.envelope;
       const sender = e?.from?.[0];
       out.push({
-        providerId: `${INBOX}:${box.uidValidity}:${m.uid}`,
+        providerId: `${path}:${box.uidValidity}:${m.uid}`,
         fromName: sender?.name || undefined,
         fromAddress: sender?.address?.toLowerCase(),
-        to: (e?.to ?? []).filter((a) => a.address).map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
-        cc: (e?.cc ?? []).filter((a) => a.address).map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
+        to: (e?.to ?? [])
+          .filter((a) => a.address)
+          .map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
+        cc: (e?.cc ?? [])
+          .filter((a) => a.address)
+          .map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
         subject: e?.subject ?? '',
         snippet: '',
         receivedAt: new Date((m.internalDate as Date | string | undefined) ?? e?.date ?? Date.now()),
@@ -102,13 +122,17 @@ export class ImapProvider implements MailProvider {
     return out;
   }
 
-  async fetchBody(providerId: string): Promise<FetchedBody> {
-    const { uid } = parseId(providerId);
+  private async source(providerId: string) {
+    const { uid, path } = parseId(providerId);
     const c = await this.open();
-    await c.mailboxOpen(INBOX, { readOnly: true });
+    await c.mailboxOpen(path, { readOnly: true });
     const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
     if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
-    const parsed = await simpleParser(msg.source);
+    return simpleParser(msg.source);
+  }
+
+  async fetchBody(providerId: string): Promise<FetchedBody> {
+    const parsed = await this.source(providerId);
     const isInlineImage = (a: (typeof parsed.attachments)[number]) =>
       Boolean(a.contentId) && a.contentType.startsWith('image/') && a.contentDisposition !== 'attachment';
     const inline = parsed.attachments
@@ -126,33 +150,30 @@ export class ImapProvider implements MailProvider {
       attachments: parsed.attachments
         .map((a, idx) => ({ a, idx }))
         .filter(({ a }) => !isInlineImage(a))
-        .map(({ a, idx }): AttachmentInfo => ({
-          id: String(idx),
-          filename: a.filename || 'anexo',
-          contentType: a.contentType,
-          size: a.size,
-        })),
+        .map(
+          ({ a, idx }): AttachmentInfo => ({
+            id: String(idx),
+            filename: a.filename || 'anexo',
+            contentType: a.contentType,
+            size: a.size,
+          }),
+        ),
       messageIdHeader: parsed.messageId,
       references: Array.isArray(refs) ? refs.join(' ') : refs,
     };
   }
 
   async downloadAttachment(providerId: string, attId: string): Promise<AttachmentData> {
-    const { uid } = parseId(providerId);
-    const c = await this.open();
-    await c.mailboxOpen(INBOX, { readOnly: true });
-    const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
-    if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
-    const parsed = await simpleParser(msg.source);
+    const parsed = await this.source(providerId);
     const a = parsed.attachments[Number(attId)];
     if (!a) throw new Error('Anexo não encontrado.');
     return { filename: a.filename || 'anexo', contentType: a.contentType, data: a.content };
   }
 
   private async flags(providerId: string, flag: string, on: boolean) {
-    const { uid } = parseId(providerId);
+    const { uid, path } = parseId(providerId);
     const c = await this.open();
-    await c.mailboxOpen(INBOX);
+    await c.mailboxOpen(path);
     if (on) await c.messageFlagsAdd(String(uid), [flag], { uid: true });
     else await c.messageFlagsRemove(String(uid), [flag], { uid: true });
   }
@@ -165,37 +186,50 @@ export class ImapProvider implements MailProvider {
     return this.flags(id, '\\Flagged', starred);
   }
 
-  /** Encontra (ou cria) a pasta especial: Arquivo, Lixo ou Enviados. */
-  private async special(use: '\\Archive' | '\\Trash' | '\\Sent', names: string[]): Promise<string> {
+  /** Encontra a pasta especial (sem a criar). */
+  private async findSpecial(use: SpecialUse, names: string[]): Promise<string | null> {
     const c = await this.open();
     const boxes: ListResponse[] = await c.list();
     const found =
       boxes.find((b) => b.specialUse === use) ??
       boxes.find((b) => names.some((n) => b.name.toLowerCase() === n.toLowerCase()));
-    if (found) return found.path;
+    return found?.path ?? null;
+  }
+
+  /** Encontra (ou cria) a pasta especial. */
+  private async special(use: SpecialUse, names: string[]): Promise<string> {
+    const existing = await this.findSpecial(use, names);
+    if (existing) return existing;
+    const c = await this.open();
+    const boxes: ListResponse[] = await c.list();
     const inbox = boxes.find((b) => b.path.toUpperCase() === INBOX);
-    const prefix = inbox?.delimiter && boxes.some((b) => b.path.startsWith(`INBOX${inbox.delimiter}`))
-      ? `INBOX${inbox.delimiter}`
-      : '';
+    const prefix =
+      inbox?.delimiter && boxes.some((b) => b.path.startsWith(`INBOX${inbox.delimiter}`))
+        ? `INBOX${inbox.delimiter}`
+        : '';
     const path = `${prefix}${names[0]}`;
     await c.mailboxCreate(path);
     return path;
   }
 
-  private async move(providerId: string, use: '\\Archive' | '\\Trash', names: string[]) {
-    const { uid } = parseId(providerId);
-    const target = await this.special(use, names);
+  private async moveTo(providerId: string, target: string) {
+    const { uid, path } = parseId(providerId);
     const c = await this.open();
-    await c.mailboxOpen(INBOX);
+    await c.mailboxOpen(path);
     await c.messageMove(String(uid), target, { uid: true });
   }
 
-  archive(id: string) {
-    return this.move(id, '\\Archive', ['Archive', 'Arquivo']);
+  async archive(id: string) {
+    await this.moveTo(id, await this.special(SPECIAL.archive.use, SPECIAL.archive.names));
   }
 
-  trash(id: string) {
-    return this.move(id, '\\Trash', ['Trash', 'Lixo', 'Deleted Items', 'Deleted Messages']);
+  async trash(id: string) {
+    await this.moveTo(id, await this.special(SPECIAL.trash.use, SPECIAL.trash.names));
+  }
+
+  /** Devolve à caixa de entrada (do lixo eletrónico ou dos eliminados). */
+  async restore(id: string) {
+    await this.moveTo(id, INBOX);
   }
 
   /** Limite típico dos alojamentos cPanel. */
@@ -220,7 +254,7 @@ export class ImapProvider implements MailProvider {
     // Guardar uma cópia em "Enviados", como faria o webmail (com Bcc, só visível para si).
     try {
       const raw = await buildMime(mail, true);
-      const sent = await this.special('\\Sent', ['Sent', 'Enviados', 'Sent Items', 'Sent Messages']);
+      const sent = await this.special(SPECIAL.sent.use, SPECIAL.sent.names);
       const c = await this.open();
       await c.append(sent, raw, ['\\Seen']);
     } catch {

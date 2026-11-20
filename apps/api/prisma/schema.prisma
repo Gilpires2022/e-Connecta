@@ -110,7 +110,7 @@ model EmailMessage {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
-  @@unique([accountId, providerId])
+  @@unique([accountId, folder, providerId])
   @@index([folder, receivedAt])
 }
 

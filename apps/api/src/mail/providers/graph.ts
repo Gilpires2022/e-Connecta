@@ -4,6 +4,7 @@ import {
   MailOptions,
   AttachmentInfo,
   FetchedBody,
+  Folder,
   InlineImage,
   MailProvider,
   MAX_INLINE_BYTES,
@@ -61,11 +62,12 @@ export class GraphProvider implements MailProvider {
     return (await res.json()) as T;
   }
 
-  async listInbox(limit: number): Promise<SyncedMessage[]> {
+  async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
+    const box = { inbox: 'inbox', sent: 'sentitems', junk: 'junkemail', trash: 'deleteditems' }[folder];
     const select =
       'id,conversationId,subject,bodyPreview,from,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,internetMessageId';
     const data = await this.call<{ value: GraphMessage[] }>(
-      `/mailFolders/inbox/messages?$top=${limit}&$orderby=receivedDateTime desc&$select=${select}`,
+      `/mailFolders/${box}/messages?$top=${limit}&$orderby=receivedDateTime desc&$select=${select}`,
     );
     return data.value.map((m) => {
       const from = addr(m.from);
@@ -157,6 +159,10 @@ export class GraphProvider implements MailProvider {
 
   async archive(id: string) {
     await this.call(`/messages/${id}/move`, { method: 'POST', body: JSON.stringify({ destinationId: 'archive' }) });
+  }
+
+  async restore(id: string) {
+    await this.call(`/messages/${id}/move`, { method: 'POST', body: JSON.stringify({ destinationId: 'inbox' }) });
   }
 
   async trash(id: string) {
