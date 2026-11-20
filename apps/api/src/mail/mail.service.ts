@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { open } from '../vault/vault';
 import { cleanHtml, snippetOf, textToHtml } from './html';
 import { downloadImage } from './images';
+import { isNetworkError, networkMessage, resetNetwork } from './network';
 import { GmailProvider } from './providers/gmail';
 import { GraphProvider } from './providers/graph';
 import { ImapProvider } from './providers/imap';
@@ -56,14 +57,41 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     private readonly signatures: SignaturesService,
   ) {}
 
+  private heartbeat?: NodeJS.Timeout;
+  private retry?: NodeJS.Timeout;
+
   onModuleInit() {
+    resetNetwork();
     // Primeira sincronização pouco depois de arrancar e depois de 3 em 3 minutos.
     setTimeout(() => void this.syncAll(), 5000);
     this.timer = setInterval(() => void this.syncAll(), SYNC_EVERY_MS);
+
+    // Deteta quando o PC acorda (o relógio "salta"): renova a rede e sincroniza logo.
+    let last = Date.now();
+    this.heartbeat = setInterval(() => {
+      const now = Date.now();
+      if (now - last > 90_000) {
+        this.log.log(`O computador acordou (parado ${Math.round((now - last) / 60000)} min). A renovar ligações.`);
+        resetNetwork();
+        this.scheduleRetry(15_000);
+      }
+      last = now;
+    }, 30_000);
   }
 
   onModuleDestroy() {
     if (this.timer) clearInterval(this.timer);
+    if (this.heartbeat) clearInterval(this.heartbeat);
+    if (this.retry) clearTimeout(this.retry);
+  }
+
+  /** Nova tentativa em breve (sem acumular várias). */
+  private scheduleRetry(ms: number) {
+    if (this.retry) clearTimeout(this.retry);
+    this.retry = setTimeout(() => {
+      this.retry = undefined;
+      void this.syncAll();
+    }, ms);
   }
 
   // ---------- Fornecedores ----------
@@ -158,8 +186,15 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       });
       void this.prefetch(account);
     } catch (err) {
-      const msg = (err as Error).message;
-      this.log.warn(`Falha ao sincronizar ${account.address}: ${msg}`);
+      const cause = (err as { cause?: { code?: string } }).cause?.code;
+      this.log.warn(`Falha ao sincronizar ${account.address}: ${(err as Error).message}${cause ? ` (${cause})` : ''}`);
+      let msg = (err as Error).message;
+      if (isNetworkError(err)) {
+        // Rede em baixo (ex.: PC acabou de acordar): renova ligações e tenta de novo em 1 minuto.
+        msg = networkMessage();
+        resetNetwork();
+        this.scheduleRetry(60_000);
+      }
       await this.prisma.emailAccount
         .update({ where: { id: account.id }, data: { status: 'error', lastError: msg, lastCheckedAt: new Date() } })
         .catch(() => undefined);
