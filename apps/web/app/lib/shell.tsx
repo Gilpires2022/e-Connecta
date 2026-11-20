@@ -14,6 +14,11 @@ export function Brand() {
   );
 }
 
+/** Endereço da página inicial que, depois de entrar ou de o servidor voltar, regressa a esta página. */
+function voltar() {
+  return `/?voltar=${encodeURIComponent(window.location.pathname)}`;
+}
+
 /** Moldura das páginas internas: confirma a sessão e mostra a barra de topo. */
 export function Shell({ children, wide }: { children: (user: User) => ReactNode; wide?: boolean }) {
   const router = useRouter();
@@ -21,8 +26,8 @@ export function Shell({ children, wide }: { children: (user: User) => ReactNode;
 
   useEffect(() => {
     api<{ user: User | null }>('/auth/status')
-      .then((s) => (s.user ? setUser(s.user) : router.replace('/')))
-      .catch(() => router.replace('/'));
+      .then((s) => (s.user ? setUser(s.user) : router.replace(voltar())))
+      .catch(() => router.replace(voltar()));
   }, [router]);
 
   async function logout() {

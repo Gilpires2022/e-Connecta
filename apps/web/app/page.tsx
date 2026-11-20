@@ -16,6 +16,12 @@ export default function Page() {
   const refresh = useCallback(async () => {
     try {
       const s = await api<{ needsSetup: boolean; user: User | null }>('/auth/status');
+      // Se vinha de outra página (ex.: a caixa de entrada), volta para lá.
+      const voltar = new URLSearchParams(window.location.search).get('voltar');
+      if (s.user && voltar && voltar.startsWith('/') && !voltar.startsWith('//')) {
+        window.location.replace(voltar);
+        return;
+      }
       setUser(s.user);
       setScreen(s.needsSetup ? 'setup' : s.user ? 'home' : 'login');
     } catch {
@@ -26,6 +32,13 @@ export default function Page() {
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Enquanto o servidor não responde (por exemplo, a arrancar), tenta de novo a cada 3 segundos.
+  useEffect(() => {
+    if (screen !== 'offline') return;
+    const t = setInterval(() => void refresh(), 3000);
+    return () => clearInterval(t);
+  }, [screen, refresh]);
 
   if (screen === 'loading') return <div className="center">A carregar…</div>;
   if (screen === 'offline') return <Offline onRetry={refresh} />;
@@ -39,12 +52,17 @@ function Offline({ onRetry }: { onRetry: () => void }) {
     <div className="center">
       <div className="card">
         <Brand />
-        <h1>Sem ligação ao servidor</h1>
+        <h1>A ligar ao Connecta…</h1>
         <p className="lead">
-          O site abriu, mas a API do Connecta não está a responder. Confirme que a janela do
-          terminal com <code>pnpm dev</code> continua aberta e que o Docker Desktop está ligado.
+          O servidor do Connecta ainda não está a responder. Se acabou de o abrir, espere uns
+          segundos: esta página tenta de novo sozinha e abre a caixa de entrada quando estiver
+          pronto.
         </p>
-        <button onClick={onRetry}>Tentar de novo</button>
+        <p className="lead small">
+          Se demorar mais de 2 minutos, faça duplo clique no atalho <strong>Connecta</strong> do
+          Ambiente de Trabalho e não feche a janela preta que aparece.
+        </p>
+        <button onClick={onRetry}>Tentar agora</button>
       </div>
     </div>
   );
