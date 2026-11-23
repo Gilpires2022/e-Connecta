@@ -30,10 +30,12 @@ export function isNetworkError(err: unknown): boolean {
   const code = e?.code ?? e?.cause?.code;
   if (code && NETWORK_CODES.has(code)) return true;
   const msg = e?.message ?? '';
-  return /fetch failed|Não foi possível encontrar o servidor|não respondeu a tempo|getaddrinfo/i.test(msg);
+  return /fetch failed|Não foi possível encontrar o servidor|não respondeu a tempo|getaddrinfo|Failed to establish connection|in required time|Connection not available|ETIMEDOUT|ECONNRESET/i.test(
+    msg,
+  );
 }
 
 /** Mensagem simples para o utilizador. */
 export function networkMessage(): string {
-  return 'Sem ligação à internet neste momento. O Connecta vai tentar de novo sozinho dentro de 1 minuto.';
+  return 'Não foi possível ligar ao servidor desta conta (sem internet ou servidor lento). O Connecta continua a tentar sozinho a cada minuto.';
 }

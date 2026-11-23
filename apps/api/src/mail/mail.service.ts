@@ -65,6 +65,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Mail');
   private timer?: NodeJS.Timeout;
   private syncing = new Map<string, Promise<void>>();
+  /** Falhas de ligação seguidas por conta (para não mostrar erro por uma falha isolada). */
+  private failures = new Map<string, number>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -163,16 +165,26 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         where: { id: account.id },
         data: { lastSyncAt: new Date(), status: 'connected', lastError: null },
       });
+      this.failures.delete(account.id);
       void this.prefetch(account);
     } catch (err) {
       const cause = (err as { cause?: { code?: string } }).cause?.code;
       this.log.warn(`Falha ao sincronizar ${account.address}: ${(err as Error).message}${cause ? ` (${cause})` : ''}`);
       let msg = (err as Error).message;
       if (isNetworkError(err)) {
-        // Rede em baixo (ex.: PC acabou de acordar): renova ligações e tenta de novo em 1 minuto.
-        msg = networkMessage();
+        // Falha de ligação passageira (servidor lento, PC acabou de acordar): tenta de novo em 1 minuto.
         resetNetwork();
         this.scheduleRetry(60_000);
+        const n = (this.failures.get(account.id) ?? 0) + 1;
+        this.failures.set(account.id, n);
+        // Uma falha isolada não aparece como erro; só se continuar a falhar.
+        if (n < 3) {
+          await this.prisma.emailAccount
+            .update({ where: { id: account.id }, data: { lastCheckedAt: new Date() } })
+            .catch(() => undefined);
+          return;
+        }
+        msg = networkMessage();
       }
       await this.prisma.emailAccount
         .update({ where: { id: account.id }, data: { status: 'error', lastError: msg, lastCheckedAt: new Date() } })

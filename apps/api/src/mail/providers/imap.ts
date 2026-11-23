@@ -59,23 +59,33 @@ export class ImapProvider implements MailProvider {
 
   private async open(): Promise<ImapFlow> {
     if (this.client?.usable) return this.client;
-    const client = new ImapFlow({
-      host: this.s.imapHost,
-      port: this.s.imapPort,
-      secure: true,
-      auth: { user: this.s.username, pass: this.s.password },
-      logger: false,
-      tls: { rejectUnauthorized: true },
-      connectionTimeout: 20000,
-    });
-    client.on('error', () => undefined);
-    try {
-      await client.connect();
-    } catch (err) {
-      throw new Error(`IMAP: ${explainMailError(err, this.s.imapHost)}`);
+    // O servidor do alojamento às vezes demora a aceitar a ligação: tenta até 3 vezes antes de desistir.
+    let lastErr: unknown;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const client = new ImapFlow({
+        host: this.s.imapHost,
+        port: this.s.imapPort,
+        secure: true,
+        auth: { user: this.s.username, pass: this.s.password },
+        logger: false,
+        tls: { rejectUnauthorized: true },
+        connectionTimeout: 30000,
+        greetingTimeout: 30000,
+      });
+      client.on('error', () => undefined);
+      try {
+        await client.connect();
+        this.client = client;
+        return client;
+      } catch (err) {
+        lastErr = err;
+        const e = err as { authenticationFailed?: boolean; code?: string };
+        // Palavra-passe errada ou certificado inválido: tentar de novo não adianta.
+        if (e.authenticationFailed || /CERT|ALTNAME|SELF_SIGNED/.test(e.code ?? '')) break;
+        if (attempt < 3) await new Promise((r) => setTimeout(r, attempt * 3000));
+      }
     }
-    this.client = client;
-    return client;
+    throw new Error(`IMAP: ${explainMailError(lastErr, this.s.imapHost)}`);
   }
 
   async close() {
