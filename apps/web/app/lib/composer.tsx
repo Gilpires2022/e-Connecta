@@ -1,7 +1,8 @@
 'use client';
 
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
+import { BodyEditor, BodyEditorHandle } from './body-editor';
 
 export interface Address {
   name?: string;
@@ -115,7 +116,8 @@ export function Composer({
     if (mode === 'forward') return /^(fwd?|enc|rv):/i.test(original.subject) ? original.subject : `Fwd: ${original.subject}`;
     return /^(re|res|ans):/i.test(original.subject) ? original.subject : `Re: ${original.subject}`;
   });
-  const [text, setText] = useState('');
+  const editor = useRef<BodyEditorHandle>(null);
+  const [pasting, setPasting] = useState(0);
   const [uploads, setUploads] = useState<Uploaded[]>([]);
   const [uploading, setUploading] = useState(0);
   const [keepAtts, setKeepAtts] = useState(true);
@@ -194,7 +196,7 @@ export function Composer({
       cc,
       bcc,
       subject,
-      text,
+      html: editor.current?.getHtml() ?? '',
       signatureId: signatureId || null,
       // Só manda texto próprio se foi alterado nesta mensagem.
       signatureText: sig && signatureText !== sig.text ? signatureText : undefined,
@@ -221,7 +223,7 @@ export function Composer({
       <div className="composer-head">
         <strong>{TITLES[mode]}</strong>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || !accountId}>
+          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
             {busy ? 'A enviar…' : '➤ Enviar'}
           </button>
           <button type="button" className="btn btn-back" onClick={onClose}>
@@ -265,14 +267,7 @@ export function Composer({
         <input id="c-subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
       </div>
 
-      <textarea
-        className="composer-text"
-        rows={9}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-        placeholder="Escreva aqui a sua mensagem…"
-        autoFocus
-      />
+      <BodyEditor ref={editor} onError={(m) => setError(m)} onBusy={setPasting} />
 
       <div className="composer-sig">
         <div className="composer-sig-head">
@@ -332,7 +327,7 @@ export function Composer({
       </div>
 
       <div className="composer-actions">
-        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || !accountId}>
+        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
           {busy ? 'A enviar…' : '➤ Enviar'}
         </button>
         <button type="button" className="btn btn-back" onClick={onClose}>

@@ -10,7 +10,7 @@ import type { EmailAccount, EmailMessage, Prisma } from '@prisma/client';
 import { AccountsService } from '../accounts/accounts.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { open } from '../vault/vault';
-import { cleanHtml, snippetOf, textToHtml } from './html';
+import { cleanComposeHtml, cleanHtml, composeHtmlToText, snippetOf, textToHtml } from './html';
 import { downloadImage } from './images';
 import { isNetworkError, networkMessage, resetNetwork } from './network';
 import { GmailProvider } from './providers/gmail';
@@ -476,6 +476,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     return { id: u.id, filename: u.filename, size: u.size, contentType: u.contentType };
   }
 
+  async uploadImage(userId: string, id: string) {
+    const u = await this.prisma.upload.findFirst({ where: { id, userId } });
+    if (!u || !/^image\/(png|jpe?g|gif|webp)$/.test(u.contentType)) throw new NotFoundException();
+    return u;
+  }
+
   async removeUpload(userId: string, id: string) {
     await this.prisma.upload.deleteMany({ where: { id, userId } });
   }
@@ -529,13 +535,19 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       forwarded?: AttachmentData[];
     },
   ) {
-    const text = typeof input.text === 'string' ? input.text.replace(/\r\n/g, '\n') : '';
+    // O editor envia HTML (com imagens coladas); versões antigas enviavam só texto.
+    const composed = typeof input.html === 'string' && input.html.trim() ? cleanComposeHtml(input.html) : null;
+    const text = composed
+      ? composeHtmlToText(composed.html)
+      : typeof input.text === 'string'
+        ? input.text.replace(/\r\n/g, '\n')
+        : '';
     const bcc = this.parseList(input.bcc);
     if (!extra.to.length && !extra.cc.length && !bcc.length) {
       throw new BadRequestException('Indique pelo menos um destinatário.');
     }
     if (!extra.subject.trim()) throw new BadRequestException('Escreva um assunto.');
-    if (!text.trim() && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
+    if (!text.trim() && !composed?.uploadIds.length && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
 
     const sig = await this.signatures.forSending(userId, input.signatureId, input.signatureText);
     const uploadIds = Array.isArray(input.uploadIds)
@@ -544,12 +556,16 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const uploads = uploadIds.length
       ? await this.prisma.upload.findMany({ where: { userId, id: { in: uploadIds } } })
       : [];
+    // Imagens coladas no corpo: vão dentro da mensagem (cid), não como anexos à parte.
+    const pasted = composed?.uploadIds.length
+      ? await this.prisma.upload.findMany({ where: { userId, id: { in: composed.uploadIds } } })
+      : [];
 
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const sigHtml = sig ? signatureHtml(sig.text, sig.images, (id) => `cid:sig-${id}@connecta`) : '';
     const html =
       `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px">` +
-      `<div style="white-space:pre-wrap">${esc(text)}</div>` +
+      (composed ? `<div>${composed.html}</div>` : `<div style="white-space:pre-wrap">${esc(text)}</div>`) +
       (sigHtml ? `<br>${sigHtml}` : '') +
       (extra.quoteHtml ? `<br>${extra.quoteHtml}` : '') +
       `</div>`;
@@ -563,6 +579,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         content: Buffer.from(f.data),
         contentType: f.contentType,
         cid: `sig-${f.id}@connecta`,
+      })),
+      ...pasted.map((u) => ({
+        filename: u.filename,
+        content: Buffer.from(u.data),
+        contentType: u.contentType,
+        cid: `up-${u.id}@connecta`,
       })),
       ...uploads.map((u) => ({ filename: u.filename, content: Buffer.from(u.data), contentType: u.contentType })),
       ...(extra.forwarded ?? []).map((a) => ({ filename: a.filename, content: a.data, contentType: a.contentType })),
@@ -589,7 +611,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       }
       await p.send(mail, extra.threadId ?? null);
     });
-    if (uploads.length) await this.prisma.upload.deleteMany({ where: { id: { in: uploads.map((u) => u.id) } } });
+    const used = [...uploads, ...pasted].map((u) => u.id);
+    if (used.length) await this.prisma.upload.deleteMany({ where: { id: { in: used } } });
   }
 
   private async ownAccount(userId: string, accountId: unknown): Promise<EmailAccount> {

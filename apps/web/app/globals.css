@@ -1042,3 +1042,40 @@ textarea {
     opacity: 0.9;
   }
 }
+
+/* ---------- Editor do corpo (aceita imagens coladas) ---------- */
+.body-editor-wrap {
+  margin-top: 10px;
+}
+
+.body-editor {
+  min-height: 200px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+  outline: none;
+}
+
+.body-editor:focus {
+  outline: 2px solid var(--accent);
+}
+
+.body-editor:empty::before {
+  content: attr(data-placeholder);
+  color: var(--muted);
+}
+
+.body-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 6px;
+  margin: 4px 0;
+}

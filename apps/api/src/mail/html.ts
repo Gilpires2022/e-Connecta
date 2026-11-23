@@ -143,3 +143,48 @@ export function snippetOf(html: string | undefined, text: string | undefined): s
   const src = text ?? sanitizeHtml(html ?? '', { allowedTags: [], allowedAttributes: {} });
   return src.replace(/\s+/g, ' ').trim().slice(0, 200);
 }
+
+/**
+ * Corpo escrito no editor do Connecta (pode ter imagens coladas).
+ * Só fica formatação simples; as imagens coladas vêm como <img data-upload-id="…"> e são
+ * trocadas por cid: (imagem incorporada na própria mensagem). Qualquer outra imagem é removida.
+ */
+export function cleanComposeHtml(raw: string): { html: string; uploadIds: string[] } {
+  const ids = new Set<string>();
+  const html = sanitizeHtml(raw, {
+    allowedTags: ['div', 'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'span', 'ul', 'ol', 'li', 'a', 'img', 'blockquote'],
+    allowedAttributes: { a: ['href'], img: ['src', 'width', 'style', 'alt'] },
+    allowedSchemes: ['http', 'https', 'mailto', 'cid'],
+    allowedSchemesByTag: { img: ['cid'] },
+    transformTags: {
+      img: (tagName, attribs): sanitizeHtml.Tag => {
+        const id = attribs['data-upload-id'] ?? '';
+        if (!/^[0-9a-f-]{36}$/i.test(id)) return { tagName: 'span', attribs: {} as sanitizeHtml.Attributes };
+        ids.add(id);
+        return {
+          tagName,
+          attribs: { src: `cid:up-${id}@connecta`, alt: '', style: 'max-width:100%;height:auto' },
+        };
+      },
+      a: (tagName, attribs) => ({ tagName, attribs: { href: attribs.href ?? '' } }),
+    },
+  });
+  return { html, uploadIds: [...ids] };
+}
+
+/** HTML do editor → texto simples (para a versão sem formatação do e-mail). */
+export function composeHtmlToText(html: string): string {
+  return sanitizeHtml(
+    html
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<\/(div|p|li|blockquote)>/gi, '\n')
+      .replace(/<img[^>]*>/gi, '[imagem]'),
+    { allowedTags: [], allowedAttributes: {} },
+  )
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}

@@ -80,6 +80,16 @@ export class MailController {
     return this.mail.upload(req.user.id, file);
   }
 
+  /** Pré-visualização de uma imagem colada no editor (só imagens). */
+  @Get('uploads/:id')
+  async uploadPreview(@Req() req: AuthedRequest, @Param('id') id: string, @Res() res: Response) {
+    const u = await this.mail.uploadImage(req.user.id, id);
+    res.setHeader('content-type', u.contentType);
+    res.setHeader('cache-control', 'private, max-age=3600');
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.send(Buffer.from(u.data));
+  }
+
   @Delete('uploads/:id')
   async removeUpload(@Req() req: AuthedRequest, @Param('id') id: string) {
     await this.mail.removeUpload(req.user.id, id);
