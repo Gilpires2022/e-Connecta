@@ -1079,3 +1079,18 @@ textarea {
   border-radius: 6px;
   margin: 4px 0;
 }
+
+/* Botão 📎 Anexar (bem visível) */
+.btn-attach {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #0ea5e9;
+  cursor: pointer;
+}
+
+.composer-atts {
+  padding: 8px 10px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}

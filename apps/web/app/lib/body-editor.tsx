@@ -27,8 +27,11 @@ async function uploadImage(file: File): Promise<string> {
  * Corpo da mensagem: aceita texto e imagens coladas (Ctrl+V de um print screen) ou arrastadas.
  * Texto colado de outros sítios entra sem formatação (assim nada de fora é carregado).
  */
-export const BodyEditor = forwardRef<BodyEditorHandle, { onError: (msg: string) => void; onBusy: (n: number) => void }>(
-  function BodyEditor({ onError, onBusy }, ref) {
+export const BodyEditor = forwardRef<
+  BodyEditorHandle,
+  { onError: (msg: string) => void; onBusy: (n: number) => void; onFiles?: (files: File[]) => void }
+>(
+  function BodyEditor({ onError, onBusy, onFiles }, ref) {
     const el = useRef<HTMLDivElement>(null);
     const [busy, setBusy] = useState(0);
 
@@ -107,10 +110,14 @@ export const BodyEditor = forwardRef<BodyEditorHandle, { onError: (msg: string) 
     }
 
     function onDrop(e: DragEvent<HTMLDivElement>) {
-      const files = Array.from(e.dataTransfer.files).filter((f) => IMAGE_TYPES.includes(f.type));
-      if (!files.length) return;
+      const all = Array.from(e.dataTransfer.files);
+      if (!all.length) return;
       e.preventDefault();
-      void insertImages(files);
+      // Imagens entram no texto; documentos (PDF, Word, Excel…) ficam como anexos.
+      const images = all.filter((f) => IMAGE_TYPES.includes(f.type));
+      const docs = all.filter((f) => !IMAGE_TYPES.includes(f.type));
+      if (images.length) void insertImages(images);
+      if (docs.length) onFiles?.(docs);
     }
 
     return (

@@ -156,9 +156,14 @@ export function Composer({
     setEditSig(false);
   }
 
-  async function addFiles(e: ChangeEvent<HTMLInputElement>) {
+  function addFiles(e: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     e.target.value = '';
+    void attachFiles(files);
+  }
+
+  /** Carrega ficheiros para anexar (do botão 📎 ou arrastados para a mensagem). */
+  async function attachFiles(files: File[]) {
     for (const f of files) {
       if (f.size > 20 * 1024 * 1024) {
         setError(`${f.name} tem mais de 20 MB.`);
@@ -223,6 +228,10 @@ export function Composer({
       <div className="composer-head">
         <strong>{TITLES[mode]}</strong>
         <div style={{ display: 'flex', gap: 8 }}>
+          <label className="btn btn-attach" title="Anexar ficheiros">
+            📎 Anexar
+            <input type="file" multiple onChange={addFiles} hidden />
+          </label>
           <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
             {busy ? 'A enviar…' : '➤ Enviar'}
           </button>
@@ -267,7 +276,36 @@ export function Composer({
         <input id="c-subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
       </div>
 
-      <BodyEditor ref={editor} onError={(m) => setError(m)} onBusy={setPasting} />
+      <div className="composer-atts">
+        <label className="btn btn-attach">
+          📎 Anexar ficheiros
+          <input type="file" multiple onChange={addFiles} hidden />
+        </label>
+        {uploads.length === 0 && uploading === 0 && (
+          <span className="muted small">ou arraste documentos para dentro da mensagem</span>
+        )}
+        {uploading > 0 && <span className="muted small">A carregar {uploading} ficheiro(s)…</span>}
+        {uploads.map((u) => (
+          <span key={u.id} className="att-chip">
+            {u.filename} <span className="muted">({fmtSize(u.size)})</span>
+            <button type="button" aria-label={`Retirar ${u.filename}`} onClick={() => removeUpload(u.id)}>
+              ×
+            </button>
+          </span>
+        ))}
+        {mode === 'forward' && (original?.attachments.length ?? 0) > 0 && (
+          <label className="keep-atts">
+            <input type="checkbox" checked={keepAtts} onChange={(e) => setKeepAtts(e.target.checked)} />
+            Incluir os {original!.attachments.length} anexo(s) da mensagem original
+          </label>
+        )}
+      </div>
+      <BodyEditor
+        ref={editor}
+        onError={(m) => setError(m)}
+        onBusy={setPasting}
+        onFiles={(files) => void attachFiles(files)}
+      />
 
       <div className="composer-sig">
         <div className="composer-sig-head">
@@ -304,27 +342,6 @@ export function Composer({
           ))}
       </div>
 
-      <div className="composer-atts">
-        <label className="file-btn">
-          📎 Anexar ficheiros
-          <input type="file" multiple onChange={addFiles} hidden />
-        </label>
-        {uploading > 0 && <span className="muted small">A carregar {uploading} ficheiro(s)…</span>}
-        {uploads.map((u) => (
-          <span key={u.id} className="att-chip">
-            {u.filename} <span className="muted">({fmtSize(u.size)})</span>
-            <button type="button" aria-label={`Retirar ${u.filename}`} onClick={() => removeUpload(u.id)}>
-              ×
-            </button>
-          </span>
-        ))}
-        {mode === 'forward' && (original?.attachments.length ?? 0) > 0 && (
-          <label className="keep-atts">
-            <input type="checkbox" checked={keepAtts} onChange={(e) => setKeepAtts(e.target.checked)} />
-            Incluir os {original!.attachments.length} anexo(s) da mensagem original
-          </label>
-        )}
-      </div>
 
       <div className="composer-actions">
         <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
