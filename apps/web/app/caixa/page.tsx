@@ -274,6 +274,14 @@ function Caixa() {
         {broken.map((a) => (
           <div key={a.id} className="error small">
             {label(a.address)}: {a.lastError}
+            {a.provider !== 'imap' && /expired|revoked|invalid_grant|autoriza/i.test(a.lastError ?? '') && (
+              <>
+                {' '}
+                <a href={`/api/accounts/connect/${a.provider}`}>
+                  <strong>Clique aqui para ligar de novo</strong>
+                </a>
+              </>
+            )}
           </div>
         ))}
         {!loaded && <p className="muted pad">A carregar…</p>}

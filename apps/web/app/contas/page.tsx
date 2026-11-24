@@ -143,6 +143,12 @@ function Contas() {
               <div className="account-actions">
                 {a ? (
                   <>
+                    {a.status === 'error' && a.provider !== 'imap' && (
+                      // Autorização expirada (Google/Microsoft): volta a pedir autorização, sem perder nada.
+                      <a className="small-primary" href={`/api/accounts/connect/${a.provider}`}>
+                        Ligar de novo
+                      </a>
+                    )}
                     <button className="secondary" disabled={busyId === a.id} onClick={() => test(a.id)}>
                       {busyId === a.id ? 'A testar…' : 'Testar'}
                     </button>
