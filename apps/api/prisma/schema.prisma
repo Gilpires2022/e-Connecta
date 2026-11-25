@@ -22,6 +22,7 @@ model User {
   sessions      Session[]
   signatures    Signature[]
   uploads       Upload[]
+  calendarItems CalendarItem[]
   emailAccounts EmailAccount[]
   oauthStates   OAuthState[]
 }
@@ -167,4 +168,32 @@ model Upload {
   size        Int
   data        Bytes
   createdAt   DateTime @default(now())
+}
+
+/// Compromisso ou tarefa no calendário (documento geral, secção 8).
+model CalendarItem {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  user             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "event" (compromisso) ou "task" (tarefa)
+  kind             String    @default("event")
+  title            String
+  notes            String?
+  location         String?
+  start            DateTime
+  end              DateTime?
+  allDay           Boolean   @default(false)
+  done             Boolean   @default(false)
+  /// 0 sem prioridade, 1 baixa, 2 normal, 3 alta, 4 urgente
+  priority         Int       @default(0)
+  /// Minutos antes do início para avisar (null = sem lembrete).
+  reminderMinutes  Int?
+  reminderSentAt   DateTime?
+  /// E-mail que deu origem (opcional).
+  emailMessageId   String?   @db.Uuid
+  emailSubject     String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([userId, start])
 }

@@ -127,6 +127,15 @@ function Caixa() {
     }
   }, [folder, account, filter, query]);
 
+  // Vindo do calendário ("abrir e-mail"): abre logo essa mensagem.
+  useEffect(() => {
+    const abrir = new URLSearchParams(window.location.search).get('abrir');
+    if (abrir) {
+      setSelected(abrir);
+      window.history.replaceState(null, '', '/caixa');
+    }
+  }, []);
+
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), 60_000);
@@ -517,6 +526,13 @@ function Reader({
         >
           ↪ Reencaminhar
         </button>
+        <a
+          className="btn btn-calendar"
+          title="Criar compromisso ou tarefa a partir deste e-mail"
+          href={`/calendario?novo=1&email=${m.id}&titulo=${encodeURIComponent(m.subject || 'E-mail')}`}
+        >
+          📅 Agendar
+        </a>
         {m.folder === 'junk' || m.folder === 'trash' ? (
           <button className="btn btn-archive" disabled={!!busy} onClick={() => act('restore', null)}>
             {busy === 'restore' ? 'A devolver…' : '↩ Devolver à caixa de entrada'}
