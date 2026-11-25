@@ -24,6 +24,17 @@ import { MailService } from './mail.service';
 import { SignaturesService } from './signatures.service';
 
 type AuthedRequest = Request & { user: PublicUser };
+
+/** Tipo de imagem pelos primeiros bytes (PNG, JPEG, GIF, WebP, BMP). SVG nunca é mostrado. */
+function imageType(b: Buffer): string | null {
+  if (b.length < 12) return null;
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
+  if (b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (b[0] === 0x42 && b[1] === 0x4d) return 'image/bmp';
+  return null;
+}
 const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash', 'restore']);
 const FOLDER_SET = new Set(['inbox', 'sent', 'junk', 'trash']);
 
@@ -105,6 +116,21 @@ export class MailController {
     @Res() res: Response,
   ) {
     const a = await this.mail.attachment(req.user.id, id, attId);
+    // ?ver=1 → mostrar no Connecta, só se for mesmo uma imagem (verificado pelo conteúdo, não pelo nome).
+    if (req.query.ver === '1') {
+      const type = imageType(a.data);
+      if (!type) {
+        res.status(415).json({ message: 'Este anexo não é uma imagem.' });
+        return;
+      }
+      res.setHeader('content-type', type);
+      res.setHeader('content-disposition', 'inline');
+      res.setHeader('content-security-policy', "default-src 'none'; sandbox");
+      res.setHeader('x-content-type-options', 'nosniff');
+      res.setHeader('cache-control', 'private, max-age=3600');
+      res.send(a.data);
+      return;
+    }
     const safe = a.filename.replace(/[\r\n"\\]/g, '_');
     res.setHeader('content-type', 'application/octet-stream');
     res.setHeader(

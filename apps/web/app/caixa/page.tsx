@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { Shell } from '../lib/shell';
 import { Attachment, Composer, ComposeMode, fmtSize } from '../lib/composer';
+import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
 
 interface Address {
   name?: string;
@@ -420,6 +421,7 @@ function Reader({
   const [replying, setReplying] = useState<ComposeMode | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const top = useRef<HTMLDivElement>(null);
+  const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null);
 
   useEffect(() => {
     api<Full>(`/mail/messages/${id}`)
@@ -447,6 +449,28 @@ function Reader({
     const f = frame.current;
     const doc = f?.contentDocument;
     if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+    // Imagens no texto da mensagem: clicar abre em ecrã grande (exceto se forem links).
+    doc?.querySelectorAll('img').forEach((img) => {
+      if (img.closest('a') || img.naturalWidth < 40) return;
+      img.style.cursor = 'zoom-in';
+      img.addEventListener('click', () => {
+        const list = bodyImages();
+        const i = list.findIndex((x) => x.src === img.src);
+        setViewer({ images: list, index: Math.max(0, i) });
+      });
+    });
+    // As imagens podem acabar de carregar depois: volta a acertar a altura.
+    doc?.querySelectorAll('img').forEach((img) => img.addEventListener('load', () => {
+      if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+    }));
+  }
+
+  function bodyImages(): ViewerImage[] {
+    const doc = frame.current?.contentDocument;
+    if (!doc) return [];
+    return Array.from(doc.querySelectorAll('img'))
+      .filter((img) => !img.closest('a') && img.naturalWidth >= 40)
+      .map((img, i) => ({ src: img.src, name: img.alt || `Imagem ${i + 1} da mensagem` }));
   }
 
   function openComposer(mode: ComposeMode) {
@@ -547,17 +571,46 @@ function Reader({
       </div>
       {m.attachments.length > 0 && (
         <div className="attachments">
-          {m.attachments.map((a) => (
-            <a
-              key={a.id}
-              className="att-chip"
-              href={`/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`}
-              download
-            >
-              📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
-            </a>
-          ))}
+          {m.attachments.map((a) => {
+            const url = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`;
+            if (looksLikeImage(a)) {
+              const imgs = m.attachments
+                .filter(looksLikeImage)
+                .map((x) => {
+                  const u = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(x.id)}`;
+                  return { src: `${u}?ver=1`, name: x.filename, download: u };
+                });
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  className="att-thumb"
+                  title={`Abrir ${a.filename}`}
+                  onClick={() => setViewer({ images: imgs, index: imgs.findIndex((x) => x.name === a.filename) })}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={`${url}?ver=1`} alt="" loading="lazy" />
+                  <span>
+                    🖼 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
+                  </span>
+                </button>
+              );
+            }
+            return (
+              <a key={a.id} className="att-chip" href={url} download>
+                📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
+              </a>
+            );
+          })}
         </div>
+      )}
+      {viewer && (
+        <ImageViewer
+          images={viewer.images}
+          index={viewer.index}
+          onIndex={(i) => setViewer({ ...viewer, index: i })}
+          onClose={() => setViewer(null)}
+        />
       )}
       <iframe
         ref={frame}
