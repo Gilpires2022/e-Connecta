@@ -19,6 +19,49 @@ interface Item {
   reminderMinutes: number | null;
   emailMessageId: string | null;
   emailSubject: string | null;
+  externalAccountId?: string | null;
+  /** Compromisso que vem do calendário de uma conta (Outlook/Google): só leitura no Connecta. */
+  source?: { address: string; provider: string; webLink: string | null };
+}
+
+interface ExternalEvent {
+  id: string;
+  title: string;
+  start: string;
+  end: string | null;
+  allDay: boolean;
+  location: string | null;
+  notes: string | null;
+  webLink: string | null;
+  accountAddress: string;
+  provider: string;
+}
+
+interface CalWarning {
+  accountId: string;
+  address: string;
+  provider: string;
+  message: string;
+  needsReconnect: boolean;
+}
+
+interface CalAccount {
+  id: string;
+  address: string;
+  provider: string;
+}
+
+const CAL_LABEL: Record<string, string> = {
+  'gilpires@hotmail.com': 'Outlook / Hotmail',
+  'gil.tangara@gmail.com': 'Google (Gmail)',
+};
+
+function readSyncPref(): string {
+  try {
+    return localStorage.getItem('connecta.cal.syncTo') ?? '';
+  } catch {
+    return '';
+  }
 }
 
 type View = 'mes' | 'semana' | 'agenda';
@@ -102,6 +145,8 @@ interface Draft {
   done: boolean;
   emailMessageId?: string | null;
   emailSubject?: string | null;
+  /** Conta onde guardar também o compromisso ('' = só no Connecta). */
+  syncTo: string;
 }
 
 function draftFor(day: Date, extra?: Partial<Draft>): Draft {
@@ -119,6 +164,7 @@ function draftFor(day: Date, extra?: Partial<Draft>): Draft {
     reminderMinutes: 15,
     notes: '',
     done: false,
+    syncTo: readSyncPref(),
     ...extra,
   };
 }
@@ -141,6 +187,7 @@ function draftFromItem(it: Item): Draft {
     done: it.done,
     emailMessageId: it.emailMessageId,
     emailSubject: it.emailSubject,
+    syncTo: it.externalAccountId ?? '',
   };
 }
 
@@ -149,6 +196,15 @@ function Calendario() {
   const [cursor, setCursor] = useState(() => startOfDay(new Date()));
   const [items, setItems] = useState<Item[]>([]);
   const [overdue, setOverdue] = useState<Item[]>([]);
+  const [warnings, setWarnings] = useState<CalWarning[]>([]);
+  const [calAccounts, setCalAccounts] = useState<CalAccount[]>([]);
+  const [ext, setExt] = useState<Item | null>(null);
+
+  useEffect(() => {
+    api<{ accounts: CalAccount[] }>('/accounts')
+      .then((r) => setCalAccounts(r.accounts.filter((a) => a.provider === 'google' || a.provider === 'microsoft')))
+      .catch(() => undefined);
+  }, []);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -156,11 +212,28 @@ function Calendario() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ items: Item[]; overdue: Item[] }>(
+      const r = await api<{ items: Item[]; overdue: Item[]; external: ExternalEvent[]; warnings: CalWarning[] }>(
         `/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
       );
-      setItems(r.items);
+      const external: Item[] = (r.external ?? []).map((e) => ({
+        id: e.id,
+        kind: 'event',
+        title: e.title,
+        notes: e.notes,
+        location: e.location,
+        start: e.start,
+        end: e.end,
+        allDay: e.allDay,
+        done: false,
+        priority: 0,
+        reminderMinutes: null,
+        emailMessageId: null,
+        emailSubject: null,
+        source: { address: e.accountAddress, provider: e.provider, webLink: e.webLink },
+      }));
+      setItems([...r.items, ...external]);
       setOverdue(r.overdue);
+      setWarnings(r.warnings ?? []);
     } catch (e) {
       setNotice({ ok: false, text: (e as Error).message });
     }
@@ -247,6 +320,19 @@ function Calendario() {
         </div>
       </div>
 
+      {warnings.map((w) => (
+        <div key={w.accountId} className="cal-warning">
+          <span>
+            📅 <strong>{CAL_LABEL[w.address] ?? w.address}:</strong> {w.message}
+          </span>
+          {w.needsReconnect && (
+            <a className="btn btn-reply" href={`/api/accounts/connect/${w.provider}`}>
+              Ligar de novo
+            </a>
+          )}
+        </div>
+      ))}
+
       {overdue.length > 0 && (
         <div className="cal-overdue">
           <strong>⚠ Tarefas atrasadas:</strong>
@@ -280,7 +366,7 @@ function Calendario() {
               >
                 <div className="cal-daynum">{d.getDate()}</div>
                 {list.slice(0, 3).map((it) => (
-                  <ItemChip key={it.id} it={it} onOpen={() => setDraft(draftFromItem(it))} onToggle={() => toggleDone(it)} />
+                  <ItemChip key={it.id} it={it} onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
                 ))}
                 {list.length > 3 && (
                   <button
@@ -310,7 +396,7 @@ function Calendario() {
                   {WEEKDAYS[i]} <strong>{d.getDate()}</strong>
                 </div>
                 {list.map((it) => (
-                  <ItemChip key={it.id} it={it} big onOpen={() => setDraft(draftFromItem(it))} onToggle={() => toggleDone(it)} />
+                  <ItemChip key={it.id} it={it} big onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
                 ))}
                 <button className="cal-add" onClick={() => setDraft(draftFor(d))}>
                   ＋
@@ -333,17 +419,19 @@ function Calendario() {
                   {sameDay(d, today) && <span className="count" style={{ marginLeft: 8 }}>Hoje</span>}
                 </div>
                 {(byDay.get(ymd(d)) ?? []).map((it) => (
-                  <ItemChip key={it.id} it={it} big onOpen={() => setDraft(draftFromItem(it))} onToggle={() => toggleDone(it)} />
+                  <ItemChip key={it.id} it={it} big onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
                 ))}
               </div>
             ))}
         </div>
       )}
 
+      {ext && <ExternalModal it={ext} onClose={() => setExt(null)} />}
       {draft && (
         <ItemModal
           draft={draft}
           onClose={() => setDraft(null)}
+          accounts={calAccounts}
           onSaved={(msg) => {
             setDraft(null);
             toast(msg);
@@ -360,7 +448,7 @@ function ItemChip({ it, big, onOpen, onToggle }: { it: Item; big?: boolean; onOp
   const s = new Date(it.start);
   return (
     <div
-      className={`cal-chip ${it.kind} ${it.done ? 'done' : ''} ${it.priority >= 3 ? 'prio' : ''} ${big ? 'big' : ''}`}
+      className={`cal-chip ${it.kind} ${it.done ? 'done' : ''} ${it.priority >= 3 ? 'prio' : ''} ${big ? 'big' : ''} ${it.source ? `ext ext-${it.source.provider}` : ''}`}
       onClick={(e) => {
         e.stopPropagation();
         onOpen();
@@ -383,17 +471,21 @@ function ItemChip({ it, big, onOpen, onToggle }: { it: Item; big?: boolean; onOp
       </span>
       {big && it.location && <span className="muted small"> · 📍 {it.location}</span>}
       {big && it.emailMessageId && <span className="muted small"> · ✉ e-mail</span>}
+      {big && it.source && <span className="muted small"> · {CAL_LABEL[it.source.address] ?? it.source.address}</span>}
+      {it.externalAccountId && <span title="Também guardado no calendário da conta"> ⇄</span>}
     </div>
   );
 }
 
 function ItemModal({
   draft,
+  accounts,
   onClose,
   onSaved,
   onError,
 }: {
   draft: Draft;
+  accounts: CalAccount[];
   onClose: () => void;
   onSaved: (msg: string) => void;
   onError: (msg: string) => void;
@@ -421,9 +513,19 @@ function ItemModal({
         notes: d.notes,
         done: d.done,
         emailMessageId: d.emailMessageId ?? undefined,
+        syncTo: isTask ? null : d.syncTo || null,
       };
-      if (d.id) await api(`/calendar/${d.id}`, body, 'PUT');
-      else await api('/calendar', body);
+      if (!isTask) {
+        try {
+          localStorage.setItem('connecta.cal.syncTo', d.syncTo);
+        } catch {
+          // sem armazenamento local: não faz mal
+        }
+      }
+      const saved = d.id
+        ? await api<{ syncError?: string | null }>(`/calendar/${d.id}`, body, 'PUT')
+        : await api<{ syncError?: string | null }>('/calendar', body);
+      if (saved.syncError) onError(saved.syncError);
       // Para os lembretes aparecerem também como notificação do Windows.
       if (d.reminderMinutes !== null && 'Notification' in window && Notification.permission === 'default') {
         void Notification.requestPermission();
@@ -496,6 +598,20 @@ function ItemModal({
           {isTask ? 'Sem hora (só o dia)' : 'Dia inteiro'}
         </label>
 
+        {!isTask && accounts.length > 0 && (
+          <>
+            <label htmlFor="cal-sync">Guardar também no calendário de</label>
+            <select id="cal-sync" value={d.syncTo} onChange={(e) => set('syncTo', e.target.value)}>
+              <option value="">Só no Connecta</option>
+              {accounts.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {CAL_LABEL[a.address] ?? a.address}
+                </option>
+              ))}
+            </select>
+          </>
+        )}
+
         {!isTask && (
           <>
             <label htmlFor="cal-loc">Local</label>
@@ -556,6 +672,38 @@ function ItemModal({
           </div>
         )}
       </form>
+    </div>
+  );
+}
+
+/** Compromisso vindo do Outlook/Google: mostra os detalhes e um link para o abrir lá. */
+function ExternalModal({ it, onClose }: { it: Item; onClose: () => void }) {
+  const s = new Date(it.start);
+  const e = it.end ? new Date(it.end) : null;
+  const src = it.source!;
+  return (
+    <div className="modal-back" onClick={onClose}>
+      <div className="modal" onClick={(ev) => ev.stopPropagation()}>
+        <div className="composer-head">
+          <strong>📅 {it.title}</strong>
+          <button type="button" className="btn btn-back" onClick={onClose}>
+            ✕
+          </button>
+        </div>
+        <p>
+          {it.allDay
+            ? s.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+            : `${s.toLocaleString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${e ? ` – ${hm(e)}` : ''}`}
+        </p>
+        {it.location && <p>📍 {it.location}</p>}
+        {it.notes && <p className="muted" style={{ whiteSpace: 'pre-wrap' }}>{it.notes}</p>}
+        <p className="muted small">Vem do calendário {CAL_LABEL[src.address] ?? src.address}. Para o alterar, abra-o lá.</p>
+        {src.webLink && (
+          <a className="btn btn-reply" href={src.webLink} target="_blank" rel="noopener noreferrer">
+            Abrir no {src.provider === 'google' ? 'Google Calendar' : 'Outlook'}
+          </a>
+        )}
+      </div>
     </div>
   );
 }

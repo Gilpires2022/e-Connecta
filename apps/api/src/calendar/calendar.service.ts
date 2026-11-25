@@ -1,11 +1,161 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import type { CalendarItem } from '@prisma/client';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import type { CalendarItem, EmailAccount } from '@prisma/client';
+import { AccountsService } from '../accounts/accounts.service';
 import { PrismaService } from '../prisma/prisma.service';
+import {
+  CalendarPermissionError,
+  EventInput,
+  ExternalEvent,
+  googleCreate,
+  googleDelete,
+  googleList,
+  googleUpdate,
+  graphCreate,
+  graphDelete,
+  graphList,
+  graphUpdate,
+} from './external';
+
+export interface ExternalItem extends ExternalEvent {
+  id: string;
+  accountId: string;
+  accountAddress: string;
+  provider: 'google' | 'microsoft';
+}
+
+export interface CalendarWarning {
+  accountId: string;
+  address: string;
+  provider: string;
+  message: string;
+  /** A conta foi ligada antes de o Connecta pedir acesso ao calendário: é preciso "ligar de novo". */
+  needsReconnect: boolean;
+}
 
 /** Calendário do Connecta: compromissos e tarefas (documento geral, secção 8). */
 @Injectable()
 export class CalendarService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly log = new Logger('Calendar');
+  /** Cache curta para não pedir os calendários das contas a cada clique. */
+  private cache = new Map<string, { at: number; events: ExternalEvent[] }>();
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly accounts: AccountsService,
+  ) {}
+
+  private async oauthAccounts(userId: string) {
+    return this.prisma.emailAccount.findMany({
+      where: { userId, provider: { in: ['google', 'microsoft'] } },
+      orderBy: { createdAt: 'asc' },
+    });
+  }
+
+  /** Compromissos dos calendários das contas (Outlook/Google) no intervalo. */
+  private async external(userId: string, from: Date, to: Date) {
+    const events: ExternalItem[] = [];
+    const warnings: CalendarWarning[] = [];
+    for (const acc of await this.oauthAccounts(userId)) {
+      const key = `${acc.id}|${from.toISOString()}|${to.toISOString()}`;
+      try {
+        let list = this.cache.get(key);
+        if (!list || Date.now() - list.at > 60_000) {
+          const token = await this.accounts.accessToken(acc);
+          const evs = acc.provider === 'google' ? await googleList(token, from, to) : await graphList(token, from, to);
+          list = { at: Date.now(), events: evs };
+          this.cache.set(key, list);
+        }
+        for (const e of list.events) {
+          events.push({
+            ...e,
+            id: `ext:${acc.id}:${e.externalId}`,
+            accountId: acc.id,
+            accountAddress: acc.address,
+            provider: acc.provider as 'google' | 'microsoft',
+          });
+        }
+      } catch (err) {
+        const perm = err instanceof CalendarPermissionError;
+        const expired = /expired|revoked|invalid_grant/i.test((err as Error).message);
+        warnings.push({
+          accountId: acc.id,
+          address: acc.address,
+          provider: acc.provider,
+          needsReconnect: perm || expired,
+          message: perm
+            ? 'O Connecta ainda não tem autorização para o calendário desta conta.'
+            : expired
+              ? 'A autorização desta conta expirou.'
+              : (err as Error).message,
+        });
+      }
+    }
+    return { events, warnings };
+  }
+
+  private invalidate(accountId: string) {
+    for (const k of this.cache.keys()) if (k.startsWith(`${accountId}|`)) this.cache.delete(k);
+  }
+
+  private toInput(it: CalendarItem): EventInput {
+    return {
+      title: it.title,
+      start: it.start,
+      end: it.end,
+      allDay: it.allDay,
+      location: it.location,
+      notes: it.notes,
+      reminderMinutes: it.reminderMinutes,
+    };
+  }
+
+  /** Cria/atualiza a cópia no calendário da conta. Devolve uma mensagem de erro, se falhar. */
+  private async pushExternal(it: CalendarItem, account: EmailAccount): Promise<string | null> {
+    try {
+      const token = await this.accounts.accessToken(account);
+      const input = this.toInput(it);
+      if (it.externalId && it.externalAccountId === account.id) {
+        if (account.provider === 'google') await googleUpdate(token, it.externalId, input);
+        else await graphUpdate(token, it.externalId, input);
+      } else {
+        const id = account.provider === 'google' ? await googleCreate(token, input) : await graphCreate(token, input);
+        await this.prisma.calendarItem.update({
+          where: { id: it.id },
+          data: { externalAccountId: account.id, externalId: id },
+        });
+      }
+      this.invalidate(account.id);
+      return null;
+    } catch (err) {
+      this.log.warn(`Falha ao copiar para o calendário de ${account.address}: ${(err as Error).message}`);
+      return err instanceof CalendarPermissionError
+        ? `O Connecta ainda não tem autorização para o calendário de ${account.address}. Use "Ligar de novo".`
+        : `Não foi possível guardar no calendário de ${account.address}: ${(err as Error).message}`;
+    }
+  }
+
+  private async dropExternal(it: CalendarItem) {
+    if (!it.externalId || !it.externalAccountId) return;
+    const account = await this.prisma.emailAccount.findUnique({ where: { id: it.externalAccountId } });
+    if (!account) return;
+    try {
+      const token = await this.accounts.accessToken(account);
+      if (account.provider === 'google') await googleDelete(token, it.externalId);
+      else await graphDelete(token, it.externalId);
+    } catch (err) {
+      this.log.warn(`Falha ao apagar do calendário de ${account.address}: ${(err as Error).message}`);
+    }
+    this.invalidate(account.id);
+  }
+
+  private async syncTarget(userId: string, syncTo: unknown) {
+    if (typeof syncTo !== 'string' || !syncTo) return null;
+    const acc = await this.prisma.emailAccount.findFirst({
+      where: { id: syncTo, userId, provider: { in: ['google', 'microsoft'] } },
+    });
+    if (!acc) throw new BadRequestException('Conta de calendário desconhecida.');
+    return acc;
+  }
 
   private parse(body: Record<string, unknown>, partial = false) {
     const out: Partial<CalendarItem> = {};
@@ -60,7 +210,15 @@ export class CalendarService {
       orderBy: { start: 'asc' },
       take: 50,
     });
-    return { items, overdue };
+    const ext = await this.external(userId, from, to);
+    // Os compromissos que o próprio Connecta lá guardou não aparecem duas vezes.
+    const mine = new Set(items.filter((i) => i.externalId).map((i) => i.externalId));
+    return {
+      items,
+      overdue,
+      external: ext.events.filter((e) => !mine.has(e.externalId)),
+      warnings: ext.warnings,
+    };
   }
 
   async create(userId: string, body: Record<string, unknown>) {
@@ -77,7 +235,8 @@ export class CalendarService {
         emailSubject = m.subject;
       }
     }
-    return this.prisma.calendarItem.create({
+    const target = data.kind === 'event' ? await this.syncTarget(userId, body.syncTo) : null;
+    const created = await this.prisma.calendarItem.create({
       data: {
         userId,
         kind: data.kind!,
@@ -93,6 +252,8 @@ export class CalendarService {
         emailSubject,
       },
     });
+    const syncError = target ? await this.pushExternal(created, target) : null;
+    return { ...created, syncError };
   }
 
   private async own(userId: string, id: string) {
@@ -102,12 +263,30 @@ export class CalendarService {
   }
 
   async update(userId: string, id: string, body: Record<string, unknown>) {
-    await this.own(userId, id);
-    return this.prisma.calendarItem.update({ where: { id }, data: this.parse(body, true) });
+    const before = await this.own(userId, id);
+    const updated = await this.prisma.calendarItem.update({ where: { id }, data: this.parse(body, true) });
+    let syncError: string | null = null;
+    if (body.syncTo !== undefined) {
+      const target = updated.kind === 'event' ? await this.syncTarget(userId, body.syncTo) : null;
+      // Mudou de calendário (ou deixou de ter cópia): apaga a cópia antiga.
+      if (before.externalId && before.externalAccountId !== target?.id) {
+        await this.dropExternal(before);
+        await this.prisma.calendarItem.update({ where: { id }, data: { externalAccountId: null, externalId: null } });
+      }
+      if (target) {
+        const fresh = await this.prisma.calendarItem.findUniqueOrThrow({ where: { id } });
+        syncError = await this.pushExternal(fresh, target);
+      }
+    } else if (updated.externalId && updated.externalAccountId) {
+      const acc = await this.prisma.emailAccount.findUnique({ where: { id: updated.externalAccountId } });
+      if (acc) syncError = await this.pushExternal(updated, acc);
+    }
+    return { ...updated, syncError };
   }
 
   async remove(userId: string, id: string) {
-    await this.own(userId, id);
+    const it = await this.own(userId, id);
+    await this.dropExternal(it);
     await this.prisma.calendarItem.delete({ where: { id } });
   }
 

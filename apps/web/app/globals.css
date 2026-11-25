@@ -1505,3 +1505,34 @@ textarea {
 .cal-agenda-date::first-letter {
   text-transform: uppercase;
 }
+
+/* Calendário: compromissos vindos do Outlook e do Google */
+.cal-chip.ext-microsoft {
+  border-left-color: #0078d4;
+  background: color-mix(in srgb, #0078d4 10%, var(--surface));
+  border-left-style: dashed;
+}
+
+.cal-chip.ext-google {
+  border-left-color: #16a34a;
+  background: color-mix(in srgb, #16a34a 10%, var(--surface));
+  border-left-style: dashed;
+}
+
+.cal-warning {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  background: #e0f2fe;
+  color: #075985;
+  font-size: 14px;
+}
+
+.cal-warning .btn {
+  text-decoration: none;
+}

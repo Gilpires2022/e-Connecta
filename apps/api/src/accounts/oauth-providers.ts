@@ -49,7 +49,8 @@ export function providerConfig(id: OAuthProviderId): ProviderConfig {
       clientSecret: env('GOOGLE_CLIENT_SECRET'),
       redirectUri: env('GOOGLE_REDIRECT_URI') || 'http://localhost:4000/auth/google/callback',
       // gmail.modify: ler, organizar e enviar (sem apagar definitivamente).
-      scopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.modify'],
+      // calendar.events: ler e criar compromissos no Google Calendar.
+      scopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/calendar.events'],
       extraAuthParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
     };
   }
@@ -67,6 +68,7 @@ export function providerConfig(id: OAuthProviderId): ProviderConfig {
       'https://graph.microsoft.com/User.Read',
       'https://graph.microsoft.com/Mail.ReadWrite',
       'https://graph.microsoft.com/Mail.Send',
+      'https://graph.microsoft.com/Calendars.ReadWrite',
     ],
     // Deixa escolher outra conta (Hotmail ou IPBeja) em vez de entrar automaticamente na última.
     extraAuthParams: { prompt: 'select_account' },
