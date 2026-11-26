@@ -108,6 +108,19 @@ export class MailController {
   }
 
   /** Descarrega um anexo. Nunca é aberto no browser (Content-Disposition: attachment). */
+  /** "Guardar todos": todos os anexos da mensagem num só ficheiro .zip. */
+  @Get('messages/:id/attachments-zip')
+  async attachmentsZip(@Req() req: AuthedRequest, @Param('id') id: string, @Res() res: Response) {
+    const { name, data } = await this.mail.attachmentsZip(req.user.id, id);
+    res.setHeader('content-type', 'application/zip');
+    res.setHeader(
+      'content-disposition',
+      `attachment; filename="${name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    );
+    res.setHeader('x-content-type-options', 'nosniff');
+    res.send(data);
+  }
+
   @Get('messages/:id/attachments/:attId')
   async attachment(
     @Req() req: AuthedRequest,

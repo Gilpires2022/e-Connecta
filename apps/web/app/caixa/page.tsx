@@ -587,6 +587,16 @@ function Reader({
       </div>
       {m.attachments.length > 0 && (
         <div className="attachments">
+          {m.attachments.length > 1 && (
+            <a
+              className="btn btn-archive"
+              href={`/api/mail/messages/${m.id}/attachments-zip`}
+              download
+              title="Descarrega todos os anexos de uma vez, num ficheiro .zip"
+            >
+              ⬇ Guardar todos ({m.attachments.length})
+            </a>
+          )}
           {m.attachments.map((a) => {
             const url = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`;
             if (looksLikeImage(a)) {

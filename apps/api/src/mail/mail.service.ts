@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { open } from '../vault/vault';
 import { cleanComposeHtml, cleanHtml, composeHtmlToText, snippetOf, textToHtml } from './html';
 import { downloadImage } from './images';
+import { buildZip } from './zip';
 import { isNetworkError, networkMessage, resetNetwork } from './network';
 import { GmailProvider } from './providers/gmail';
 import { GraphProvider } from './providers/graph';
@@ -455,6 +456,23 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const known = ((m.attachments as unknown as AttachmentInfo[]) ?? []).some((a) => a.id === attId);
     if (!known) throw new NotFoundException('Anexo não encontrado.');
     return this.withProvider(m.account, (p) => p.downloadAttachment(m.providerId, attId));
+  }
+
+  /** Todos os anexos da mensagem num .zip com o nome do assunto. */
+  async attachmentsZip(userId: string, id: string): Promise<{ name: string; data: Buffer }> {
+    const m = await this.own(userId, id);
+    const list = (m.attachments as unknown as AttachmentInfo[]) ?? [];
+    if (!list.length) throw new NotFoundException('Esta mensagem não tem anexos.');
+    const files = await this.withProvider(m.account, async (p) => {
+      const out: { name: string; data: Buffer }[] = [];
+      for (const a of list) {
+        const d = await p.downloadAttachment(m.providerId, a.id);
+        out.push({ name: d.filename || a.filename, data: d.data });
+      }
+      return out;
+    });
+    const base = (m.subject || 'anexos').replace(/[\\/:*?"<>|\r\n]/g, '_').trim().slice(0, 80) || 'anexos';
+    return { name: `Anexos - ${base}.zip`, data: buildZip(files) };
   }
 
   // ---------- Ficheiros carregados para anexar ----------
