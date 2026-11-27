@@ -108,6 +108,9 @@ model EmailMessage {
   bodyFetchedAt  DateTime?
   /// Anexos: [{ id, filename, contentType, size }]. O conteúdo é pedido ao fornecedor só quando é descarregado.
   attachments    Json         @default("[]")
+  /// Texto para a pesquisa (minúsculas e sem acentos): cabeçalhos e corpo.
+  searchHead     String       @default("")
+  searchBody     String       @default("")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

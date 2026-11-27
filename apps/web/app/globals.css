@@ -1536,3 +1536,44 @@ textarea {
 .cal-warning .btn {
   text-decoration: none;
 }
+
+/* ---------- Pesquisa e filtros ---------- */
+.search-row {
+  display: flex;
+  gap: 6px;
+}
+
+.search-row .btn {
+  padding: 6px 10px;
+}
+
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.search-filters .check {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.search-filters select.days {
+  width: auto;
+  padding: 3px 6px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+.folder-tag {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  color: var(--text);
+}

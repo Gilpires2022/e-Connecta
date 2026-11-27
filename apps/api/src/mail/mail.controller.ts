@@ -36,7 +36,7 @@ function imageType(b: Buffer): string | null {
   return null;
 }
 const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash', 'restore']);
-const FOLDER_SET = new Set(['inbox', 'sent', 'junk', 'trash']);
+const FOLDER_SET = new Set(['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash']);
 
 @Controller('mail')
 @UseGuards(AuthGuard)
@@ -51,6 +51,9 @@ export class MailController {
     @Query('unread') unread?: string,
     @Query('starred') starred?: string,
     @Query('q') q?: string,
+    @Query('all') all?: string,
+    @Query('attachments') attachments?: string,
+    @Query('days') days?: string,
   ) {
     return this.mail.list(req.user.id, {
       folder: folder && FOLDER_SET.has(folder) ? (folder as 'inbox') : 'inbox',
@@ -58,6 +61,9 @@ export class MailController {
       unread: unread === '1',
       starred: starred === '1',
       q: q?.trim() || undefined,
+      allFolders: all === '1',
+      attachments: attachments === '1',
+      days: Number(days) > 0 ? Math.min(Number(days), 3650) : undefined,
     });
   }
 

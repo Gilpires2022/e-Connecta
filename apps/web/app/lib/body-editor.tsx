@@ -1,6 +1,6 @@
 'use client';
 
-import { ClipboardEvent, DragEvent, forwardRef, useImperativeHandle, useRef, useState } from 'react';
+import { ClipboardEvent, DragEvent, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 export interface BodyEditorHandle {
   /** HTML do corpo (imagens coladas como <img data-upload-id="…">). */
@@ -29,10 +29,22 @@ async function uploadImage(file: File): Promise<string> {
  */
 export const BodyEditor = forwardRef<
   BodyEditorHandle,
-  { onError: (msg: string) => void; onBusy: (n: number) => void; onFiles?: (files: File[]) => void }
+  {
+    onError: (msg: string) => void;
+    onBusy: (n: number) => void;
+    onFiles?: (files: File[]) => void;
+    /** Texto já escrito (ex.: rascunho). */
+    initialHtml?: string;
+  }
 >(
-  function BodyEditor({ onError, onBusy, onFiles }, ref) {
+  function BodyEditor({ onError, onBusy, onFiles, initialHtml }, ref) {
     const el = useRef<HTMLDivElement>(null);
+
+    // Mostra o texto do rascunho uma única vez, ao abrir.
+    useEffect(() => {
+      if (el.current && initialHtml) el.current.innerHTML = initialHtml;
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
     const [busy, setBusy] = useState(0);
 
     useImperativeHandle(ref, () => ({

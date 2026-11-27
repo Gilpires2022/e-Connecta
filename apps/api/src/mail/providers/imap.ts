@@ -26,10 +26,11 @@ export interface ImapSettings {
 
 const INBOX = 'INBOX';
 
-type SpecialUse = '\\Archive' | '\\Trash' | '\\Sent' | '\\Junk';
+type SpecialUse = '\\Archive' | '\\Trash' | '\\Sent' | '\\Junk' | '\\Drafts';
 
 /** Pastas especiais e os nomes habituais quando o servidor não as marca. */
-const SPECIAL: Record<'archive' | Exclude<Folder, 'inbox'>, { use: SpecialUse; names: string[] }> = {
+const SPECIAL: Record<Exclude<Folder, 'inbox'>, { use: SpecialUse; names: string[] }> = {
+  drafts: { use: '\\Drafts', names: ['Drafts', 'Rascunhos'] },
   archive: { use: '\\Archive', names: ['Archive', 'Arquivo'] },
   sent: { use: '\\Sent', names: ['Sent', 'Enviados', 'Sent Items', 'Sent Messages'] },
   junk: { use: '\\Junk', names: ['Junk', 'Spam', 'Lixo Eletrónico', 'Junk E-mail'] },

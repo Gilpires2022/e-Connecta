@@ -71,10 +71,14 @@ export class GmailProvider implements MailProvider {
   }
 
   async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
-    const label = { inbox: 'INBOX', sent: 'SENT', junk: 'SPAM', trash: 'TRASH' }[folder];
+    // O Gmail não tem pasta "Arquivo": são as mensagens que não estão em mais nenhuma pasta.
+    const query =
+      folder === 'archive'
+        ? `q=${encodeURIComponent('-in:inbox -in:sent -in:drafts -in:spam -in:trash -in:chats')}`
+        : `labelIds=${{ inbox: 'INBOX', drafts: 'DRAFT', sent: 'SENT', junk: 'SPAM', trash: 'TRASH' }[folder]}`;
     const extra = folder === 'junk' || folder === 'trash' ? '&includeSpamTrash=true' : '';
     const list = await this.call<{ messages?: { id: string }[] }>(
-      `/messages?labelIds=${label}&maxResults=${limit}${extra}`,
+      `/messages?${query}&maxResults=${limit}${extra}`,
     );
     const headers = ['From', 'To', 'Cc', 'Subject', 'Date', 'Message-ID', 'References']
       .map((h) => `metadataHeaders=${h}`)

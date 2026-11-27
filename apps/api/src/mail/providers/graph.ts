@@ -63,7 +63,14 @@ export class GraphProvider implements MailProvider {
   }
 
   async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
-    const box = { inbox: 'inbox', sent: 'sentitems', junk: 'junkemail', trash: 'deleteditems' }[folder];
+    const box = {
+      inbox: 'inbox',
+      drafts: 'drafts',
+      sent: 'sentitems',
+      archive: 'archive',
+      junk: 'junkemail',
+      trash: 'deleteditems',
+    }[folder];
     const select =
       'id,conversationId,subject,bodyPreview,from,toRecipients,ccRecipients,receivedDateTime,isRead,flag,hasAttachments,internetMessageId';
     const data = await this.call<{ value: GraphMessage[] }>(

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { Shell } from '../lib/shell';
-import { Attachment, Composer, ComposeMode, fmtSize } from '../lib/composer';
+import { Attachment, Composer, ComposeMode, ComposePrefill, fmtSize } from '../lib/composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
 
 interface Address {
@@ -27,11 +27,13 @@ interface Item {
   toFirst: string | null;
 }
 
-type Folder = 'inbox' | 'sent' | 'junk' | 'trash';
+type Folder = 'inbox' | 'drafts' | 'sent' | 'archive' | 'junk' | 'trash';
 
 const FOLDER_LABEL: Record<Folder, string> = {
   inbox: '📥 Caixa de entrada',
+  drafts: '📝 Rascunhos',
   sent: '📤 Enviados',
+  archive: '🗄 Arquivo',
   junk: '⚠️ Lixo eletrónico',
   trash: '🗑 Eliminados',
 };
@@ -90,6 +92,9 @@ function Caixa() {
   const [account, setAccount] = useState<string>('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'starred'>('all');
   const [folder, setFolder] = useState<Folder>('inbox');
+  const [allFolders, setAllFolders] = useState(true);
+  const [withAtts, setWithAtts] = useState(false);
+  const [days, setDays] = useState(0);
   const [folderCounts, setFolderCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
@@ -112,6 +117,9 @@ function Caixa() {
     if (filter === 'unread') p.set('unread', '1');
     if (filter === 'starred') p.set('starred', '1');
     if (query) p.set('q', query);
+    if (query && allFolders) p.set('all', '1');
+    if (withAtts) p.set('attachments', '1');
+    if (days) p.set('days', String(days));
     try {
       const r = await api<{ messages: Item[]; accounts: AccountInfo[]; folders: Record<string, number> }>(
         `/mail/inbox?${p.toString()}`,
@@ -125,7 +133,7 @@ function Caixa() {
     } finally {
       setLoaded(true);
     }
-  }, [folder, account, filter, query]);
+  }, [folder, account, filter, query, allFolders, withAtts, days]);
 
   // Vindo do calendário ("abrir e-mail"): abre logo essa mensagem.
   useEffect(() => {
@@ -278,8 +286,57 @@ function Caixa() {
             setQuery(q.trim());
           }}
         >
-          <input placeholder="Pesquisar remetente ou assunto…" value={q} onChange={(e) => setQ(e.target.value)} />
+          <div className="search-row">
+            <input
+              placeholder="Pesquisar no texto, remetente ou assunto…"
+              value={q}
+              onChange={(e) => {
+                setQ(e.target.value);
+                if (!e.target.value.trim()) setQuery('');
+              }}
+            />
+            <button type="submit" className="btn btn-reply" aria-label="Pesquisar">
+              🔍
+            </button>
+          </div>
+          <div className="search-filters">
+            {query && (
+              <label className="check small">
+                <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
+                Em todas as pastas
+              </label>
+            )}
+            <label className="check small">
+              <input type="checkbox" checked={withAtts} onChange={(e) => setWithAtts(e.target.checked)} />
+              📎 Com anexos
+            </label>
+            <select className="days" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Data">
+              <option value={0}>Qualquer data</option>
+              <option value={1}>Hoje</option>
+              <option value={7}>Últimos 7 dias</option>
+              <option value={30}>Últimos 30 dias</option>
+              <option value={365}>Último ano</option>
+            </select>
+            {query && (
+              <button
+                type="button"
+                className="linklike small"
+                onClick={() => {
+                  setQ('');
+                  setQuery('');
+                }}
+              >
+                Limpar pesquisa
+              </button>
+            )}
+          </div>
         </form>
+        {query && (
+          <div className="muted small pad" style={{ paddingTop: 6, paddingBottom: 0 }}>
+            {items.length} resultado(s) para "{query}"
+            {allFolders ? ' em todas as pastas' : ` em ${FOLDER_LABEL[folder].slice(3)}`}
+          </div>
+        )}
 
         {broken.map((a) => (
           <div key={a.id} className="error small">
@@ -316,7 +373,7 @@ function Caixa() {
               <div className="mail-row-main">
                 <div className="mail-row-top">
                   <span className="from">
-                    {m.folder === 'sent'
+                    {m.folder === 'sent' || m.folder === 'drafts'
                       ? `Para: ${m.toFirst ?? '—'}`
                       : m.fromName || m.fromAddress || '(sem remetente)'}
                   </span>
@@ -327,7 +384,10 @@ function Caixa() {
                   {m.hasAttachments && <span title="Tem anexos">📎 </span>}
                   {m.subject || '(sem assunto)'}
                 </div>
-                <div className="snippet">{m.snippet}</div>
+                <div className="snippet">
+                  {query && allFolders && <span className="folder-tag">{FOLDER_LABEL[m.folder]}</span>}
+                  {m.snippet}
+                </div>
               </div>
               <div className="row-actions" onClick={(e) => e.stopPropagation()}>
                 <button
@@ -431,6 +491,24 @@ function Reader({
   const frame = useRef<HTMLIFrameElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null);
+  const [draft, setDraft] = useState<ComposePrefill | null>(null);
+
+  /** Abre o rascunho na janela de escrita, já preenchido. */
+  function continueDraft() {
+    if (!m) return;
+    const doc = new DOMParser().parseFromString(m.html, 'text/html');
+    // Imagens de fora não passam para o novo e-mail (só as que colar de novo).
+    doc.querySelectorAll('img').forEach((i) => i.remove());
+    setDraft({
+      accountId: m.accountId,
+      to: m.to.map((a) => a.address).join(', '),
+      cc: m.cc.map((a) => a.address).join(', '),
+      subject: m.subject,
+      html: doc.body.innerHTML,
+    });
+    setReplying(null);
+    setTimeout(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  }
 
   useEffect(() => {
     api<Full>(`/mail/messages/${id}`)
@@ -514,6 +592,11 @@ function Reader({
         <button className="btn btn-back back" onClick={onBack}>
           ← Voltar
         </button>
+        {m.folder === 'drafts' && (
+          <button className="btn btn-send" onClick={continueDraft}>
+            ✎ Continuar a escrever
+          </button>
+        )}
         <button className={`btn btn-reply ${replying === 'reply' ? 'on' : ''}`} onClick={() => openComposer('reply')}>
           ↩ Responder
         </button>
@@ -559,6 +642,20 @@ function Reader({
         </button>
       </div>
       {error && <div className="error">{error}</div>}
+      {draft && (
+        <Composer
+          mode="new"
+          prefill={draft}
+          onClose={() => setDraft(null)}
+          onSent={(msg) => {
+            setDraft(null);
+            // O rascunho já foi enviado: tira-o da pasta Rascunhos.
+            void api(`/mail/messages/${id}/trash`, {}).catch(() => undefined);
+            toast(msg);
+            onChange(null);
+          }}
+        />
+      )}
       {replying && (
         <Composer
           key={replying}

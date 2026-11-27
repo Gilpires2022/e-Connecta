@@ -12,6 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { open } from '../vault/vault';
 import { cleanComposeHtml, cleanHtml, composeHtmlToText, snippetOf, textToHtml } from './html';
 import { downloadImage } from './images';
+import { searchBody, searchHead, terms } from './search';
 import { buildZip } from './zip';
 import { isNetworkError, networkMessage, resetNetwork } from './network';
 import { GmailProvider } from './providers/gmail';
@@ -31,13 +32,13 @@ import {
 } from './types';
 
 /** Quantas mensagens da caixa de entrada sincronizar por conta. */
-const SYNC_LIMIT = 75;
+const SYNC_LIMIT = 150;
 /** De quanto em quanto tempo sincronizar sozinho. */
 const SYNC_EVERY_MS = 3 * 60 * 1000;
 /** Quantas mensagens novas descarregar logo (corpo e imagens) em cada sincronização. */
-const PREFETCH_PER_SYNC = 15;
+const PREFETCH_PER_SYNC = 25;
 /** Quantas mensagens sincronizar nas outras pastas (enviados, lixo eletrónico, eliminados). */
-const OTHER_FOLDER_LIMIT = 40;
+const OTHER_FOLDER_LIMIT = 60;
 /** Tamanho máximo de cada ficheiro anexado. */
 const MAX_UPLOAD = 20 * 1024 * 1024;
 
@@ -158,7 +159,15 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.withProvider(account, async (p) => {
         for (const folder of FOLDERS) {
-          const fresh = await p.listFolder(folder, folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT);
+          let fresh: SyncedMessage[];
+          try {
+            fresh = await p.listFolder(folder, folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT);
+          } catch (err) {
+            // A caixa de entrada é essencial; nas outras pastas um erro não pára a conta inteira.
+            if (folder === 'inbox' || isNetworkError(err)) throw err;
+            this.log.warn(`Pasta ${folder} de ${account.address} não sincronizada: ${(err as Error).message}`);
+            continue;
+          }
           await this.store(account, folder, fresh);
         }
       });
@@ -208,6 +217,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         isRead: m.isRead,
         isStarred: m.isStarred,
         messageIdHeader: m.messageIdHeader ?? null,
+        searchHead: searchHead({
+          subject: m.subject,
+          fromName: m.fromName,
+          fromAddress: m.fromAddress,
+          to: m.to,
+          cc: m.cc,
+          snippet: m.snippet,
+        }),
       };
       await this.prisma.emailMessage.upsert({
         where: { accountId_folder_providerId: { accountId: account.id, folder, providerId: m.providerId } },
@@ -244,8 +261,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   /** Descarrega já o corpo e as imagens das mensagens novas ("na receção", secção 11). */
   private async prefetch(account: EmailAccount) {
     const pending = await this.prisma.emailMessage.findMany({
-      // Só caixa de entrada e enviados; o lixo eletrónico nunca é descarregado sozinho.
-      where: { accountId: account.id, bodyFetchedAt: null, folder: { in: ['inbox', 'sent'] } },
+      // O lixo eletrónico nunca é descarregado sozinho (pode ter rastreadores ou burlas).
+      where: { accountId: account.id, bodyFetchedAt: null, folder: { not: 'junk' } },
       orderBy: { receivedAt: 'desc' },
       take: PREFETCH_PER_SYNC,
     });
@@ -263,22 +280,36 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   async list(
     userId: string,
-    opts: { folder?: Folder; accountId?: string; unread?: boolean; starred?: boolean; q?: string; take?: number },
+    opts: {
+      folder?: Folder;
+      accountId?: string;
+      unread?: boolean;
+      starred?: boolean;
+      q?: string;
+      take?: number;
+      /** Pesquisar em todas as pastas (não só na pasta aberta). */
+      allFolders?: boolean;
+      attachments?: boolean;
+      /** Só mensagens dos últimos N dias. */
+      days?: number;
+    },
   ): Promise<{ messages: ListItem[]; accounts: { id: string; address: string; provider: string; status: string; lastError: string | null; lastSyncAt: Date | null; unread: number }[]; folders: Record<string, number> }> {
+    // Pesquisa: cada palavra tem de aparecer no assunto, nas pessoas, na pré-visualização ou no texto.
+    const words = opts.q ? terms(opts.q) : [];
+    const searchAll = words.length > 0 && opts.allFolders;
     const where: Prisma.EmailMessageWhereInput = {
-      folder: opts.folder ?? 'inbox',
       account: { userId },
+      ...(searchAll ? {} : { folder: opts.folder ?? 'inbox' }),
       ...(opts.accountId ? { accountId: opts.accountId } : {}),
       ...(opts.unread ? { isRead: false } : {}),
       ...(opts.starred ? { isStarred: true } : {}),
-      ...(opts.q
+      ...(opts.attachments ? { hasAttachments: true } : {}),
+      ...(opts.days ? { receivedAt: { gte: new Date(Date.now() - opts.days * 86_400_000) } } : {}),
+      ...(words.length
         ? {
-            OR: [
-              { subject: { contains: opts.q, mode: 'insensitive' } },
-              { fromName: { contains: opts.q, mode: 'insensitive' } },
-              { fromAddress: { contains: opts.q, mode: 'insensitive' } },
-              { snippet: { contains: opts.q, mode: 'insensitive' } },
-            ],
+            AND: words.map((w) => ({
+              OR: [{ searchHead: { contains: w } }, { searchBody: { contains: w } }],
+            })),
           }
         : {}),
     };
@@ -378,6 +409,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         bodyHtml: html,
         bodyText: body.text ?? null,
         bodyFetchedAt: new Date(),
+        searchBody: searchBody(body.html, body.text),
         snippet: m.snippet || snippetOf(body.html, body.text),
         attachments: body.attachments as unknown as Prisma.InputJsonValue,
         ...(body.attachments.length ? { hasAttachments: true } : {}),

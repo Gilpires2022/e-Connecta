@@ -75,20 +75,31 @@ const TITLES: Record<ComposeMode, string> = {
  * Janela de escrita usada para e-mails novos, respostas e reencaminhamentos.
  * Escolhe-se a conta de envio e, de forma independente, a assinatura (que pode ser editada só para esta mensagem).
  */
+/** Valores iniciais (ex.: continuar um rascunho). */
+export interface ComposePrefill {
+  accountId: string;
+  to: string;
+  cc: string;
+  subject: string;
+  html: string;
+}
+
 export function Composer({
   mode,
   original,
+  prefill,
   onClose,
   onSent,
 }: {
   mode: ComposeMode;
   original?: OriginalMessage;
+  prefill?: ComposePrefill;
   onClose: () => void;
   onSent: (msg: string) => void;
 }) {
   const [accounts, setAccounts] = useState<AccountOpt[]>([]);
   const [signatures, setSignatures] = useState<Signature[]>([]);
-  const [accountId, setAccountId] = useState(original?.accountId ?? '');
+  const [accountId, setAccountId] = useState(prefill?.accountId ?? original?.accountId ?? '');
   const [signatureId, setSignatureId] = useState<string>('');
   const [signatureText, setSignatureText] = useState('');
   const [editSig, setEditSig] = useState(false);
@@ -107,11 +118,12 @@ export function Composer({
     return { to, cc };
   }, [original, mode, me]);
 
-  const [to, setTo] = useState(initial.to);
-  const [cc, setCc] = useState(initial.cc);
+  const [to, setTo] = useState(prefill?.to ?? initial.to);
+  const [cc, setCc] = useState(prefill?.cc ?? initial.cc);
   const [bcc, setBcc] = useState('');
   const [showBcc, setShowBcc] = useState(false);
   const [subject, setSubject] = useState(() => {
+    if (prefill) return prefill.subject;
     if (!original) return '';
     if (mode === 'forward') return /^(fwd?|enc|rv):/i.test(original.subject) ? original.subject : `Fwd: ${original.subject}`;
     return /^(re|res|ans):/i.test(original.subject) ? original.subject : `Re: ${original.subject}`;
@@ -129,7 +141,8 @@ export function Composer({
       .then((r) => {
         setAccounts(r.accounts);
         setSignatures(r.signatures);
-        const acc = r.accounts.find((a) => a.id === (original?.accountId ?? '')) ?? r.accounts[0];
+        const acc =
+          r.accounts.find((a) => a.id === (prefill?.accountId ?? original?.accountId ?? '')) ?? r.accounts[0];
         if (acc) {
           setAccountId(acc.id);
           const sig = r.signatures.find((s) => s.id === acc.defaultSignatureId);
@@ -301,6 +314,7 @@ export function Composer({
         )}
       </div>
       <BodyEditor
+        initialHtml={prefill?.html}
         ref={editor}
         onError={(m) => setError(m)}
         onBusy={setPasting}
