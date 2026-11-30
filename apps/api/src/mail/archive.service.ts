@@ -13,13 +13,14 @@ import { buildZip } from './zip';
 
 /**
  * Arquivo de e-mails guardados como ficheiros .eml (por exemplo no OneDrive).
- * Estrutura: <raiz>\Itens recebidos\<pessoa>\*.eml e <raiz>\Itens enviados\<pessoa>\*.eml
+ * Estrutura: <raiz>\Recebidos de\<pessoa>\*.eml e <raiz>\Enviados para\<pessoa>\*.eml.
+ * Uma mensagem com várias pessoas tem uma cópia na pasta de cada uma (a pesquisa mostra-a uma só vez).
  *
  * Os ficheiros só são lidos, nunca alterados. Para a pesquisa ser rápida, o Connecta guarda
  * um índice (assunto, pessoas, data, texto) em apps/api/.cache — fora do OneDrive.
  */
 
-export const ARCHIVE_FOLDERS = { recebidos: 'Itens recebidos', enviados: 'Itens enviados' } as const;
+export const ARCHIVE_FOLDERS = { recebidos: 'Recebidos de', enviados: 'Enviados para' } as const;
 export type ArchiveKind = keyof typeof ARCHIVE_FOLDERS;
 
 export interface ArchiveEntry {

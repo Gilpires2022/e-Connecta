@@ -269,8 +269,8 @@ export function Finder({
               </optgroup>
               <optgroup label="Arquivo no OneDrive">
                 <option value="arquivo">🗂 Todo o arquivo</option>
-                <option value="arquivo-recebidos">🗂 Itens recebidos</option>
-                <option value="arquivo-enviados">🗂 Itens enviados</option>
+                <option value="arquivo-recebidos">🗂 Recebidos de (arquivo)</option>
+                <option value="arquivo-enviados">🗂 Enviados para (arquivo)</option>
               </optgroup>
             </select>
           </label>
@@ -481,7 +481,7 @@ export function ArchiveReader({
         </a>
       </div>
       <div className="archive-note small">
-        🗂 Guardada no arquivo do OneDrive, em <strong>{m.kind === 'enviados' ? 'Itens enviados' : 'Itens recebidos'}</strong>
+        🗂 Guardada no arquivo do OneDrive, em <strong>{m.kind === 'enviados' ? 'Enviados para' : 'Recebidos de'}</strong>
         {m.person && <> › {m.person}</>}. Já não está no servidor de e-mail; aqui pode lê-la e guardar os anexos.
       </div>
       {writing && (

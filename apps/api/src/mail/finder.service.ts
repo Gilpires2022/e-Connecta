@@ -197,6 +197,7 @@ export class FinderService {
       }
       // Sem conta visível (ex.: Bcc ou listas): fica na conta com mais mensagens no arquivo.
       const usual = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+      const archiveSeen = new Map<string, number>();
       for (const e of entries) {
         if (where === 'arquivo-recebidos' && e.kind !== 'recebidos') continue;
         if (where === 'arquivo-enviados' && e.kind !== 'enviados') continue;
@@ -215,6 +216,17 @@ export class FinderService {
         }
         // A mesma mensagem ainda no servidor: mostra só a do Connecta.
         if (e.messageId && seenIds.has(e.messageId.toLowerCase())) continue;
+        // Cópias da mesma mensagem nas pastas de várias pessoas: mostra só uma.
+        // Com o filtro de pessoa, prefere a cópia que está na pasta dessa pessoa.
+        const copyKey = e.messageId?.toLowerCase() ?? `${e.size}|${e.date}|${e.subj}`;
+        const prev = archiveSeen.get(copyKey);
+        if (prev !== undefined) {
+          const want = (pt.email || pt.words.length) && personMatches(pt, norm(e.person));
+          const old = results[prev]!;
+          if (want && !personMatches(pt, norm(old.person ?? ''))) results[prev] = { ...old, id: e.id, person: e.person };
+          continue;
+        }
+        archiveSeen.set(copyKey, results.length);
         if ([-1, 0, 1].some((k) => seenKeys.has(keyOf(e.subject, d, k)))) continue;
         const t = e.to[0];
         results.push({
