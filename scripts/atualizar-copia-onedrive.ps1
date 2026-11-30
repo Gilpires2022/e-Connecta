@@ -47,7 +47,8 @@ $atuais = @(Get-ChildItem -LiteralPath $dest -Force | Where-Object { $_.Name -ne
 if ($atuais.Count -gt 0) {
   $nome = Data-Da-Versao $dest
   if (Test-Path -LiteralPath (Join-Path $dest '.git')) {
-    $primeiro = git -C $dest log -1 --format=%h 2>$null
+    # Uma pasta .git vazia (sem registos) não pode parar a cópia.
+    $primeiro = try { & { $ErrorActionPreference = 'Continue'; git -C $dest log -1 --format=%h 2>$null } } catch { $null }
     if ($primeiro -eq '967e894') { $nome = '2026-11-16 (primeira versão)' }
   }
   $pastaVelha = Nome-Livre $anteriores $nome
