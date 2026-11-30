@@ -1577,3 +1577,126 @@ textarea {
   font-size: 11px;
   color: var(--text);
 }
+
+/* ---------- Procurar mensagem (pastas do Connecta + arquivo do OneDrive) ---------- */
+.finder-open {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 2px solid var(--accent);
+}
+
+.finder-open:hover,
+.finder-open.on {
+  background: var(--accent);
+  color: #fff;
+}
+
+@media (min-width: 1101px) {
+  .mail:has(.mail-list.finding) {
+    grid-template-columns: 230px minmax(340px, 460px) 1fr;
+  }
+}
+
+.finder-form {
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.finder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+}
+
+.finder-head .btn {
+  padding: 4px 10px;
+}
+
+.finder-field {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.finder-field input,
+.finder-field select {
+  margin: 0;
+  padding: 7px 9px;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.finder-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: -2px;
+}
+
+.finder-scope input {
+  width: auto;
+}
+
+.finder-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.finder-dates .chip {
+  font-size: 12px;
+  padding: 3px 9px;
+}
+
+.finder-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.finder-status {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.finder-prep {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.folder-tag.tag-archive {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  color: var(--accent);
+}
+
+.archive-note {
+  margin: 8px 0 4px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+
+@media (max-width: 760px) {
+  .finder-grid {
+    grid-template-columns: 1fr;
+  }
+}

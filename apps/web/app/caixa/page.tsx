@@ -5,6 +5,7 @@ import { api } from '../lib/api';
 import { Shell } from '../lib/shell';
 import { Attachment, Composer, ComposeMode, ComposePrefill, fmtSize } from '../lib/composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
+import { ArchiveReader, EMPTY_FILTERS, Finder, type Found } from '../lib/finder';
 
 interface Address {
   name?: string;
@@ -92,12 +93,12 @@ function Caixa() {
   const [account, setAccount] = useState<string>('');
   const [filter, setFilter] = useState<'all' | 'unread' | 'starred'>('all');
   const [folder, setFolder] = useState<Folder>('inbox');
-  const [allFolders, setAllFolders] = useState(true);
-  const [withAtts, setWithAtts] = useState(false);
-  const [days, setDays] = useState(0);
   const [folderCounts, setFolderCounts] = useState<Record<string, number>>({});
   const [q, setQ] = useState('');
-  const [query, setQuery] = useState('');
+  /** Painel "Procurar mensagem" aberto (com o texto inicial). */
+  const [finder, setFinder] = useState<{ q: string } | null>(null);
+  /** Mensagem do arquivo do OneDrive aberta. */
+  const [archiveSel, setArchiveSel] = useState<{ id: string; accountId: string | null } | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -116,10 +117,6 @@ function Caixa() {
     if (account) p.set('account', account);
     if (filter === 'unread') p.set('unread', '1');
     if (filter === 'starred') p.set('starred', '1');
-    if (query) p.set('q', query);
-    if (query && allFolders) p.set('all', '1');
-    if (withAtts) p.set('attachments', '1');
-    if (days) p.set('days', String(days));
     try {
       const r = await api<{ messages: Item[]; accounts: AccountInfo[]; folders: Record<string, number> }>(
         `/mail/inbox?${p.toString()}`,
@@ -133,7 +130,7 @@ function Caixa() {
     } finally {
       setLoaded(true);
     }
-  }, [folder, account, filter, query, allFolders, withAtts, days]);
+  }, [folder, account, filter]);
 
   // Vindo do calendário ("abrir e-mail"): abre logo essa mensagem.
   useEffect(() => {
@@ -212,7 +209,26 @@ function Caixa() {
   function chooseFolder(f: Folder) {
     setFolder(f);
     setSelected(null);
+    setArchiveSel(null);
     setComposing(false);
+    setFinder(null);
+  }
+
+  function openFinder(text = '') {
+    setFinder({ q: text });
+    setComposing(false);
+  }
+
+  /** Abre uma mensagem encontrada: do Connecta ou do arquivo do OneDrive. */
+  function openFound(m: Found) {
+    setComposing(false);
+    if (m.source === 'archive') {
+      setSelected(null);
+      setArchiveSel({ id: m.id, accountId: m.accountId });
+    } else {
+      setArchiveSel(null);
+      setSelected(m.id);
+    }
   }
 
   const totalUnread = accounts.reduce((n, a) => n + a.unread, 0);
@@ -232,9 +248,17 @@ function Caixa() {
           onClick={() => {
             setComposing(true);
             setSelected(null);
+            setArchiveSel(null);
           }}
         >
           ✎ Escrever
+        </button>
+        <button
+          className={`finder-open ${finder ? 'on' : ''}`}
+          onClick={() => openFinder(finder?.q ?? '')}
+          title="Procurar em todas as pastas e no arquivo do OneDrive"
+        >
+          🔍 Procurar mensagem
         </button>
         <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={sync} disabled={syncing}>
           {syncing ? 'A atualizar…' : '↻ Atualizar'}
@@ -249,7 +273,13 @@ function Caixa() {
         </nav>
         <div className="side-title muted small">Contas</div>
         <nav className="mail-accounts">
-          <button className={`side-item ${account === '' ? 'active' : ''}`} onClick={() => setAccount('')}>
+          <button
+            className={`side-item ${account === '' ? 'active' : ''}`}
+            onClick={() => {
+              setAccount('');
+              setFinder(null);
+            }}
+          >
             <span>Todas as contas</span>
             {totalUnread > 0 && <span className="count">{totalUnread}</span>}
           </button>
@@ -257,7 +287,10 @@ function Caixa() {
             <button
               key={a.id}
               className={`side-item ${account === a.id ? 'active' : ''}`}
-              onClick={() => setAccount(a.id)}
+              onClick={() => {
+                setAccount(a.id);
+                setFinder(null);
+              }}
               title={a.address}
             >
               <span>
@@ -278,65 +311,41 @@ function Caixa() {
         </div>
       </aside>
 
-      <section className={`mail-list ${selected ? 'has-selection' : ''}`}>
+      <section className={`mail-list ${selected || archiveSel ? 'has-selection' : ''} ${finder ? 'finding' : ''}`}>
+        {finder ? (
+          <Finder
+            initial={{ ...EMPTY_FILTERS, q: finder.q }}
+            accounts={accounts}
+            colors={colors}
+            accountLabel={label}
+            selectedKey={archiveSel ? `archive:${archiveSel.id}` : selected ? `connecta:${selected}` : null}
+            onOpen={openFound}
+            onClose={() => {
+              setFinder(null);
+              setArchiveSel(null);
+            }}
+          />
+        ) : (
+          <>
         <form
           className="mail-search"
           onSubmit={(e) => {
             e.preventDefault();
-            setQuery(q.trim());
+            openFinder(q.trim());
+            setQ('');
           }}
         >
           <div className="search-row">
             <input
-              placeholder="Pesquisar no texto, remetente ou assunto…"
+              placeholder="Procurar mensagem (texto, pessoa, assunto)…"
               value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                if (!e.target.value.trim()) setQuery('');
-              }}
+              onChange={(e) => setQ(e.target.value)}
             />
-            <button type="submit" className="btn btn-reply" aria-label="Pesquisar">
+            <button type="submit" className="btn btn-reply" aria-label="Procurar">
               🔍
             </button>
           </div>
-          <div className="search-filters">
-            {query && (
-              <label className="check small">
-                <input type="checkbox" checked={allFolders} onChange={(e) => setAllFolders(e.target.checked)} />
-                Em todas as pastas
-              </label>
-            )}
-            <label className="check small">
-              <input type="checkbox" checked={withAtts} onChange={(e) => setWithAtts(e.target.checked)} />
-              📎 Com anexos
-            </label>
-            <select className="days" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Data">
-              <option value={0}>Qualquer data</option>
-              <option value={1}>Hoje</option>
-              <option value={7}>Últimos 7 dias</option>
-              <option value={30}>Últimos 30 dias</option>
-              <option value={365}>Último ano</option>
-            </select>
-            {query && (
-              <button
-                type="button"
-                className="linklike small"
-                onClick={() => {
-                  setQ('');
-                  setQuery('');
-                }}
-              >
-                Limpar pesquisa
-              </button>
-            )}
-          </div>
         </form>
-        {query && (
-          <div className="muted small pad" style={{ paddingTop: 6, paddingBottom: 0 }}>
-            {items.length} resultado(s) para "{query}"
-            {allFolders ? ' em todas as pastas' : ` em ${FOLDER_LABEL[folder].slice(3)}`}
-          </div>
-        )}
 
         {broken.map((a) => (
           <div key={a.id} className="error small">
@@ -385,7 +394,6 @@ function Caixa() {
                   {m.subject || '(sem assunto)'}
                 </div>
                 <div className="snippet">
-                  {query && allFolders && <span className="folder-tag">{FOLDER_LABEL[m.folder]}</span>}
                   {m.snippet}
                 </div>
               </div>
@@ -429,9 +437,11 @@ function Caixa() {
             </li>
           ))}
         </ul>
+          </>
+        )}
       </section>
 
-      <section className={`mail-reader ${selected || composing ? 'open' : ''}`}>
+      <section className={`mail-reader ${selected || composing || archiveSel ? 'open' : ''}`}>
         {composing ? (
           <Composer
             mode="new"
@@ -441,6 +451,14 @@ function Caixa() {
               toast(msg);
             }}
           />
+        ) : archiveSel ? (
+          <ArchiveReader
+            key={archiveSel.id}
+            id={archiveSel.id}
+            accountId={archiveSel.accountId}
+            onBack={() => setArchiveSel(null)}
+            toast={toast}
+          />
         ) : selected ? (
           <Reader
             key={selected}
@@ -449,13 +467,18 @@ function Caixa() {
             onBack={() => setSelected(null)}
             toast={toast}
             onChange={(change) => {
-              if (change === null) removeAndAdvance(selected);
+              if (change === null) {
+                if (finder) setSelected(null);
+                else removeAndAdvance(selected);
+              }
               else patch(selected, change);
               void load();
             }}
           />
         ) : (
-          <div className="reader-empty muted">Escolha uma mensagem para a ler.</div>
+          <div className="reader-empty muted">
+            {finder ? 'Escolha uma mensagem encontrada para a abrir.' : 'Escolha uma mensagem para a ler.'}
+          </div>
         )}
       </section>
     </div>

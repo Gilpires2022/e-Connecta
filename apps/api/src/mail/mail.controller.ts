@@ -20,6 +20,8 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import type { PublicUser } from '../auth/auth.service';
+import { ArchiveService } from './archive.service';
+import { FinderService } from './finder.service';
 import { MailService } from './mail.service';
 import { SignaturesService } from './signatures.service';
 
@@ -37,6 +39,105 @@ function imageType(b: Buffer): string | null {
 }
 const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash', 'restore']);
 const FOLDER_SET = new Set(['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash']);
+const WHERE_SET = new Set(['', 'connecta', ...FOLDER_SET, 'arquivo', 'arquivo-recebidos', 'arquivo-enviados']);
+
+function sendDownload(res: Response, name: string, type: string, data: Buffer) {
+  const safe = name.replace(/[\r\n"\\]/g, '_');
+  res.setHeader('content-type', type);
+  res.setHeader(
+    'content-disposition',
+    `attachment; filename="${safe.replace(/[^\x20-\x7e]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+  );
+  res.setHeader('x-content-type-options', 'nosniff');
+  res.send(data);
+}
+
+/** "Procurar mensagem": pastas do Connecta + arquivo de ficheiros .eml (só leitura). */
+@Controller('mail')
+@UseGuards(AuthGuard)
+export class MailSearchController {
+  constructor(
+    private readonly finder: FinderService,
+    private readonly archive: ArchiveService,
+  ) {}
+
+  @Get('search')
+  search(@Req() req: AuthedRequest, @Query() q: Record<string, string | undefined>) {
+    const where = q.where ?? '';
+    return this.finder.find(req.user.id, {
+      q: q.q?.trim().slice(0, 200) || undefined,
+      scope: q.scope === 'subject' ? 'subject' : 'all',
+      person: q.person?.trim().slice(0, 200) || undefined,
+      accountId: q.account || undefined,
+      where: WHERE_SET.has(where) ? where : '',
+      from: q.from,
+      to: q.to,
+      attachments: q.attachments === '1',
+    });
+  }
+
+  @Get('search/people')
+  people(@Req() req: AuthedRequest) {
+    return this.finder.people(req.user.id);
+  }
+
+  @Post('archive/refresh')
+  @HttpCode(200)
+  async refresh(@Req() req: AuthedRequest) {
+    await this.archive.check(req.user.id);
+    void this.archive.refresh(true).catch(() => undefined);
+    return this.archive.status();
+  }
+
+  @Get('archive/messages/:id')
+  async get(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.archive.check(req.user.id);
+    return this.archive.get(id);
+  }
+
+  @Get('archive/messages/:id/eml')
+  async eml(@Req() req: AuthedRequest, @Param('id') id: string, @Res() res: Response) {
+    await this.archive.check(req.user.id);
+    const f = await this.archive.raw(id);
+    sendDownload(res, f.name, 'message/rfc822', f.data);
+  }
+
+  @Post('archive/messages/:id/reveal')
+  @HttpCode(200)
+  async reveal(@Req() req: AuthedRequest, @Param('id') id: string) {
+    await this.archive.check(req.user.id);
+    await this.archive.reveal(id);
+    return { ok: true };
+  }
+
+  @Get('archive/messages/:id/attachments-zip')
+  async zip(@Req() req: AuthedRequest, @Param('id') id: string, @Res() res: Response) {
+    await this.archive.check(req.user.id);
+    const z = await this.archive.attachmentsZip(id);
+    sendDownload(res, z.name, 'application/zip', z.data);
+  }
+
+  @Get('archive/messages/:id/attachments/:attId')
+  async attachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string, @Res() res: Response) {
+    await this.archive.check(req.user.id);
+    const a = await this.archive.attachment(id, attId);
+    if (req.query.ver === '1') {
+      const type = imageType(a.data);
+      if (!type) {
+        res.status(415).json({ message: 'Este anexo não é uma imagem.' });
+        return;
+      }
+      res.setHeader('content-type', type);
+      res.setHeader('content-disposition', 'inline');
+      res.setHeader('content-security-policy', "default-src 'none'; sandbox");
+      res.setHeader('x-content-type-options', 'nosniff');
+      res.setHeader('cache-control', 'private, max-age=3600');
+      res.send(a.data);
+      return;
+    }
+    sendDownload(res, a.filename, 'application/octet-stream', a.data);
+  }
+}
 
 @Controller('mail')
 @UseGuards(AuthGuard)
