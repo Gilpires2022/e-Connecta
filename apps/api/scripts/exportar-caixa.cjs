@@ -27,7 +27,7 @@ const args = {};
 for (let i = 0; i < resto.length; i++) {
   if (resto[i].startsWith('--')) args[resto[i].slice(2)] = resto[i + 1], i++;
 }
-if (!['contar', 'exportar', 'conferir', 'apagar'].includes(modo) || !args.conta) {
+if (!['contar', 'exportar', 'conferir', 'apagar', 'sugerir'].includes(modo) || !args.conta) {
   console.error('Uso: node scripts/exportar-caixa.cjs <contar|exportar|conferir> --conta <endereço> [--destino <pasta>]');
   process.exit(2);
 }
@@ -248,6 +248,7 @@ async function exportar(client, destino) {
   }
   fs.closeSync(fManifesto);
   console.log(`Fim: ${novos} guardadas agora, ${saltados} já estavam guardadas, ${erros} erros.`);
+  console.log('RESULTADO:' + JSON.stringify({ novos, saltados, erros }));
 }
 
 async function conferir(client, destino) {
@@ -307,6 +308,45 @@ async function apagar(client, destino, antesDe, confirmado) {
   console.log(`TOTAL: ${total} mensagens (${mb(bytes)}) ${confirmado ? 'apagadas' : 'a apagar'}; ${recusadas} não guardadas no disco, ficam no servidor.`);
   const q = await client.getQuota('INBOX').catch(() => null);
   if (q?.storage) console.log(`Ocupação agora: ${mb(q.storage.usage)} de ${mb(q.storage.limit)} (${q.storage.status}).`);
+  console.log('RESULTADO:' + JSON.stringify({ apagadas: confirmado ? total : 0, aApagar: total, bytes, recusadas, quota: q?.storage ?? null }));
+}
+
+// Sugere a data de corte: apagar as mensagens mais antigas (já guardadas e conferidas) até a caixa
+// descer para cerca de --alvo % (por omissão 50). Só lê.
+async function sugerir(client, destino, alvo) {
+  const q = await client.getQuota('INBOX').catch(() => null);
+  if (!q?.storage?.limit) throw new Error('O servidor não indica o espaço da caixa.');
+  const manifesto = lerManifesto(destino);
+  const todas = [];
+  for (const p of await listarPastas(client)) {
+    if (!EXPORTAR.has(tipoPasta(p))) continue;
+    const { uidValidity, msgs } = await mensagensDe(client, p.path);
+    for (const m of msgs) {
+      const t = new Date(m.data).getTime();
+      if (!(t > 0)) continue;
+      todas.push({ t, size: m.size, guardada: manifesto.has(`${p.path}|${uidValidity}|${m.uid}`) });
+    }
+  }
+  todas.sort((a, b) => a.t - b.t);
+  const objetivo = (q.storage.limit * alvo) / 100;
+  let usage = q.storage.usage, n = 0, bytes = 0, i = 0, naoGuardadas = 0;
+  // Avança dia a dia (a data de corte é um dia inteiro) até chegar ao objetivo.
+  let corte = null;
+  while (i < todas.length && usage > objetivo) {
+    const dia = new Date(todas[i].t);
+    const proximo = Date.UTC(dia.getUTCFullYear(), dia.getUTCMonth(), dia.getUTCDate() + 1);
+    while (i < todas.length && todas[i].t < proximo) {
+      if (todas[i].guardada) { usage -= todas[i].size; bytes += todas[i].size; n++; } else naoGuardadas++;
+      i++;
+    }
+    corte = new Date(proximo).toISOString().slice(0, 10);
+  }
+  const r = {
+    usage: q.storage.usage, limit: q.storage.limit, percent: Math.round((q.storage.usage / q.storage.limit) * 100),
+    corte, mensagens: n, bytes, depois: Math.round((usage / q.storage.limit) * 100), naoGuardadas,
+  };
+  console.log(`Apagar as anteriores a ${corte}: ${n} mensagens (${mb(bytes)}); a caixa passa de ${r.percent}% para cerca de ${r.depois}%.`);
+  console.log('RESULTADO:' + JSON.stringify(r));
 }
 
 (async () => {
@@ -318,6 +358,7 @@ async function apagar(client, destino, antesDe, confirmado) {
       if (!args.destino) throw new Error('Falta --destino <pasta>.');
       if (modo === 'exportar') await exportar(client, resolve(args.destino));
       else if (modo === 'apagar') await apagar(client, resolve(args.destino), args['antes-de'], args.confirmo === 'sim');
+      else if (modo === 'sugerir') await sugerir(client, resolve(args.destino), Number(args.alvo ?? 50));
       else await conferir(client, resolve(args.destino));
     }
   } finally {

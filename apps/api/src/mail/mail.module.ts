@@ -3,13 +3,20 @@ import { AccountsModule } from '../accounts/accounts.module';
 import { AuthModule } from '../auth/auth.module';
 import { ArchiveService } from './archive.service';
 import { FinderService } from './finder.service';
-import { MailController, MailImageController, MailSearchController, SignaturesController } from './mail.controller';
+import {
+  MailController,
+  MailImageController,
+  MailSearchController,
+  QuotaController,
+  SignaturesController,
+} from './mail.controller';
+import { QuotaService } from './quota.service';
 import { SignaturesService } from './signatures.service';
 import { MailService } from './mail.service';
 
 @Module({
   imports: [AuthModule, AccountsModule],
-  controllers: [MailSearchController, MailController, MailImageController, SignaturesController],
-  providers: [MailService, SignaturesService, ArchiveService, FinderService],
+  controllers: [QuotaController, MailSearchController, MailController, MailImageController, SignaturesController],
+  providers: [MailService, SignaturesService, ArchiveService, FinderService, QuotaService],
 })
 export class MailModule {}

@@ -23,6 +23,7 @@ import type { PublicUser } from '../auth/auth.service';
 import { ArchiveService } from './archive.service';
 import { FinderService } from './finder.service';
 import { MailService } from './mail.service';
+import { QuotaService } from './quota.service';
 import { SignaturesService } from './signatures.service';
 
 type AuthedRequest = Request & { user: PublicUser };
@@ -50,6 +51,31 @@ function sendDownload(res: Response, name: string, type: string, data: Buffer) {
   );
   res.setHeader('x-content-type-options', 'nosniff');
   res.send(data);
+}
+
+/** Espaço das caixas: aviso aos 70% e "Apagar do servidor" (só mensagens já guardadas no arquivo). */
+@Controller('mail/quota')
+@UseGuards(AuthGuard)
+export class QuotaController {
+  constructor(private readonly quota: QuotaService) {}
+
+  @Get()
+  alerts(@Req() req: AuthedRequest) {
+    return this.quota.alerts(req.user.id);
+  }
+
+  @Post(':accountId/clean')
+  @HttpCode(200)
+  clean(@Req() req: AuthedRequest, @Param('accountId') accountId: string, @Body() body: { corte?: string }) {
+    if (!body?.corte || !/^\d{4}-\d{2}-\d{2}$/.test(body.corte)) throw new BadRequestException('Falta a data.');
+    return this.quota.clean(req.user.id, accountId, body.corte);
+  }
+
+  @Post(':accountId/later')
+  @HttpCode(200)
+  later(@Req() req: AuthedRequest, @Param('accountId') accountId: string) {
+    return this.quota.later(req.user.id, accountId);
+  }
 }
 
 /** "Procurar mensagem": pastas do Connecta + arquivo de ficheiros .eml (só leitura). */

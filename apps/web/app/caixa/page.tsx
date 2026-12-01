@@ -6,6 +6,7 @@ import { Shell } from '../lib/shell';
 import { Attachment, Composer, ComposeMode, ComposePrefill, fmtSize } from '../lib/composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
 import { ArchiveReader, EMPTY_FILTERS, Finder, type Found } from '../lib/finder';
+import { QuotaAlerts } from '../lib/quota';
 
 interface Address {
   name?: string;
@@ -253,6 +254,7 @@ function Caixa() {
         >
           ✎ Escrever
         </button>
+        <QuotaAlerts />
         <button
           className={`finder-open ${finder ? 'on' : ''}`}
           onClick={() => openFinder(finder?.q ?? '')}

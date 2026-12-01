@@ -1700,3 +1700,42 @@ textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* Aviso de caixa quase cheia (70%) */
+.quota-alerts {
+  margin: 10px 0;
+  display: grid;
+  gap: 8px;
+}
+.quota-card {
+  background: #fffbeb;
+  border: 1px solid #f59e0b;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 13px;
+  display: grid;
+  gap: 6px;
+}
+.quota-card .small {
+  line-height: 1.35;
+}
+.quota-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.quota-buttons button {
+  width: auto;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.quota-done {
+  background: var(--ok-bg);
+  border-color: var(--ok);
+  cursor: pointer;
+}
+.quota-error {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+}
