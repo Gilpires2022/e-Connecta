@@ -1,6 +1,7 @@
 'use client';
 
 import { ClipboardEvent, DragEvent, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { FormatToolbar } from './format-toolbar';
 
 export interface BodyEditorHandle {
   /** HTML do corpo (imagens coladas como <img data-upload-id="…">). */
@@ -134,6 +135,7 @@ export const BodyEditor = forwardRef<
 
     return (
       <div className="body-editor-wrap">
+        <FormatToolbar editor={el} />
         <div
           ref={el}
           className="body-editor"

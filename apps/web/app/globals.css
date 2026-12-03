@@ -1080,6 +1080,121 @@ textarea {
   margin: 4px 0;
 }
 
+/* ---------- Barra de formatação do editor ---------- */
+.fmt-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  margin-bottom: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.fmt-group {
+  display: flex;
+  gap: 2px;
+  align-items: center;
+  padding-right: 6px;
+  border-right: 1px solid var(--border);
+}
+
+.fmt-group:last-child {
+  border-right: none;
+}
+
+.fmt-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.fmt-btn:hover {
+  background: var(--bg);
+  border-color: var(--border);
+}
+
+.fmt-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.fmt-select {
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+}
+
+.fmt-pop-anchor {
+  position: relative;
+}
+
+.fmt-pop {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  z-index: 20;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+
+.fmt-pop-wide {
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fmt-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, 24px);
+  gap: 5px;
+}
+
+.fmt-swatch {
+  width: 24px;
+  height: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.25);
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.fmt-pop-link {
+  margin-top: 6px;
+  width: 100%;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.body-editor ul,
+.body-editor ol {
+  margin: 4px 0;
+  padding-left: 28px;
+}
+
+.body-editor a {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
 /* Botão 📎 Anexar (bem visível) */
 .btn-attach {
   display: inline-flex;

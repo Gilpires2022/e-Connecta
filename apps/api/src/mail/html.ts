@@ -151,9 +151,39 @@ export function snippetOf(html: string | undefined, text: string | undefined): s
  */
 export function cleanComposeHtml(raw: string): { html: string; uploadIds: string[] } {
   const ids = new Set<string>();
+  // Estilos que a barra de formatação pode criar (cor, realce, tamanho, letra, alinhamento, recuo).
+  const COLOR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\)$/i, /^[a-z]+$/i];
+  const LENGTH = [/^\d{1,3}(\.\d+)?(px|pt|em|rem|%)?$/i, /^(xx?-small|small|medium|large|xx?x?-large|smaller|larger)$/i];
+  const BOX = [/^(\d{1,3}(\.\d+)?(px|pt|em)?\s*){1,4}$/i];
+  const style: sanitizeHtml.IOptions['allowedStyles'] = {
+    '*': {
+      color: COLOR,
+      'background-color': COLOR,
+      'font-size': LENGTH,
+      'font-family': [/^[\w\s,'"-]+$/],
+      'font-weight': [/^(bold|normal|[1-9]00)$/i],
+      'font-style': [/^(italic|normal)$/i],
+      'text-decoration': [/^[\w\s-]+$/],
+      'text-decoration-line': [/^[\w\s-]+$/],
+      'text-align': [/^(left|right|center|justify|start|end)$/i],
+      'margin-left': LENGTH,
+      margin: BOX,
+      padding: BOX,
+      'padding-left': LENGTH,
+      border: [/^none$/i],
+    },
+  };
+  // <font> antigo → <span style="…">
+  const FONT_SIZES: Record<string, string> = { '1': '10px', '2': '12px', '3': '14px', '4': '18px', '5': '24px', '6': '32px', '7': '48px' };
   const html = sanitizeHtml(raw, {
-    allowedTags: ['div', 'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'span', 'ul', 'ol', 'li', 'a', 'img', 'blockquote'],
-    allowedAttributes: { a: ['href'], img: ['src', 'width', 'style', 'alt'] },
+    allowedTags: ['div', 'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sub', 'sup', 'span', 'font',
+      'ul', 'ol', 'li', 'a', 'img', 'blockquote'],
+    allowedAttributes: {
+      a: ['href'],
+      img: ['src', 'width', 'style', 'alt'],
+      '*': ['style'],
+    },
+    allowedStyles: style,
     allowedSchemes: ['http', 'https', 'mailto', 'cid'],
     allowedSchemesByTag: { img: ['cid'] },
     transformTags: {
@@ -167,6 +197,20 @@ export function cleanComposeHtml(raw: string): { html: string; uploadIds: string
         };
       },
       a: (tagName, attribs) => ({ tagName, attribs: { href: attribs.href ?? '' } }),
+      font: (_tagName, attribs) => {
+        const css: string[] = [];
+        if (attribs.color) css.push(`color:${attribs.color}`);
+        if (attribs.face) css.push(`font-family:${attribs.face}`);
+        if (attribs.size && FONT_SIZES[attribs.size]) css.push(`font-size:${FONT_SIZES[attribs.size]}`);
+        const st = [css.join(';'), attribs.style ?? ''].filter(Boolean).join(';');
+        return { tagName: 'span', attribs: (st ? { style: st } : {}) as sanitizeHtml.Attributes };
+      },
+      // <div align="center"> → estilo
+      '*': (tagName, attribs) => {
+        if (!attribs.align) return { tagName, attribs };
+        const { align, ...rest } = attribs;
+        return { tagName, attribs: { ...rest, style: `text-align:${align};${rest.style ?? ''}` } };
+      },
     },
   });
   return { html, uploadIds: [...ids] };
@@ -176,6 +220,7 @@ export function cleanComposeHtml(raw: string): { html: string; uploadIds: string
 export function composeHtmlToText(html: string): string {
   return sanitizeHtml(
     html
+      .replace(/<li[^>]*>/gi, '• ')
       .replace(/<br\s*\/?>/gi, '\n')
       .replace(/<\/(div|p|li|blockquote)>/gi, '\n')
       .replace(/<img[^>]*>/gi, '[imagem]'),
