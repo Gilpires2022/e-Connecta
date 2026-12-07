@@ -14,7 +14,7 @@
 
 O Thunderbird é o cliente de e-mail open source (MPL-2.0) de referência para compatibilidade com servidores reais. Mantido pela MZLA Technologies (subsidiária da Mozilla Foundation), suporta POP, IMAP e SMTP com TLS, OAuth 2.0, CardDAV, CalDAV, OpenPGP nativo e, desde 2025–2026, Microsoft Exchange via EWS (ESR 153) e Microsoft Graph (154+, só e-mail, só Microsoft 365).
 
-Para o Connecta interessa sobretudo como **requisito técnico de compatibilidade**: é o cliente que o Gilberto já usa para as contas Lampreia e Biosphere, e foi nele que apareceu o alerta de certificado inválido do Grupo Lampreia (secção 4.2 do documento geral v1.2).
+Para o e-Connecta interessa sobretudo como **requisito técnico de compatibilidade**: é o cliente que o Gilberto já usa para as contas Lampreia e Biosphere, e foi nele que apareceu o alerta de certificado inválido do Grupo Lampreia (secção 4.2 do documento geral v1.2).
 
 ## Pontos fortes
 
@@ -27,9 +27,9 @@ Para o Connecta interessa sobretudo como **requisito técnico de compatibilidade
 - Gestão de certificados, OCSP e dispositivos de segurança.
 - Lições públicas sobre arquitetura de protocolos: com uma camada de protocolo bem desenhada, a sincronização Graph levou ~4 meses contra ~11 com EWS.
 
-## Limitações (relevantes para o Connecta)
+## Limitações (relevantes para o e-Connecta)
 
-- Permite **exceções de certificado** (o utilizador aceita um certificado inválido). O Connecta não o fará.
+- Permite **exceções de certificado** (o utilizador aceita um certificado inválido). O e-Connecta não o fará.
 - Base de dados local antiga; a própria equipa anunciou reescrita em 2026 por estabilidade e desempenho com arquivos grandes.
 - Não migra uma conta entre protocolos (ex.: EWS → Graph obriga a recriar a conta).
 - Graph no Thunderbird só cobre e-mail de contas Microsoft 365; calendário e contactos via Exchange ainda em falta.

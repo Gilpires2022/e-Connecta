@@ -2,9 +2,9 @@
 
 Legenda de evidência: **D** = documentação oficial (help.clickup.com, notas de versão, API); **S** = fonte secundária (Wikipédia, avaliações, agregadores); **N** = não verificado nesta ronda.
 
-Coluna **No Connecta (v1.2)**: **Sim** = já previsto no documento geral; **Parcial** = previsto mas menos detalhado; **Não** = ausente.
+Coluna **No e-Connecta (v1.2)**: **Sim** = já previsto no documento geral; **Parcial** = previsto mas menos detalhado; **Não** = ausente.
 
-| Função | No ClickUp | Evid. | No Connecta (v1.2) | Requisito Connecta proposto | Prioridade |
+| Função | No ClickUp | Evid. | No e-Connecta (v1.2) | Requisito e-Connecta proposto | Prioridade |
 |---|---|---|---|---|---|
 | Hierarquia Workspace → Espaço → Pasta → Lista → Tarefa | Sim | D | Parcial (espaços, projetos, listas, tarefas, §7) | Espaço (área de vida) → Projeto (opcional) → Lista → Tarefa | MVP |
 | Subtarefas | Sim | D | Sim | 1 nível no MVP | MVP |

@@ -1,6 +1,6 @@
 @echo off
-rem Atualiza a copia do codigo do Connecta no OneDrive (ver atualizar-copia-onedrive.ps1).
-title Atualizar copia do Connecta
+rem Atualiza a copia do codigo do e-Connecta no OneDrive (ver atualizar-copia-onedrive.ps1).
+title Atualizar copia do e-Connecta
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0atualizar-copia-onedrive.ps1"
 if errorlevel 1 (
   echo.

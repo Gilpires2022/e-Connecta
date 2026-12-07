@@ -78,7 +78,7 @@ export class QuotaController {
   }
 }
 
-/** "Procurar mensagem": pastas do Connecta + arquivo de ficheiros .eml (só leitura). */
+/** "Procurar mensagem": pastas do e-Connecta + arquivo de ficheiros .eml (só leitura). */
 @Controller('mail')
 @UseGuards(AuthGuard)
 export class MailSearchController {
@@ -262,7 +262,7 @@ export class MailController {
     @Res() res: Response,
   ) {
     const a = await this.mail.attachment(req.user.id, id, attId);
-    // ?ver=1 → mostrar no Connecta, só se for mesmo uma imagem (verificado pelo conteúdo, não pelo nome).
+    // ?ver=1 → mostrar no e-Connecta, só se for mesmo uma imagem (verificado pelo conteúdo, não pelo nome).
     if (req.query.ver === '1') {
       const type = imageType(a.data);
       if (!type) {

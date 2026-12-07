@@ -13,7 +13,7 @@ export interface ImapSmtpSettings {
   smtpHost: string;
   smtpPort: 465 | 587;
   smtpSecurity: 'ssl-tls' | 'starttls';
-  /** O Connecta nunca ignora certificados inválidos. */
+  /** O e-Connecta nunca ignora certificados inválidos. */
   rejectUnauthorized: true;
 }
 

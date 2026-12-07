@@ -145,7 +145,7 @@ export function snippetOf(html: string | undefined, text: string | undefined): s
 }
 
 /**
- * Corpo escrito no editor do Connecta (pode ter imagens coladas).
+ * Corpo escrito no editor do e-Connecta (pode ter imagens coladas).
  * Só fica formatação simples; as imagens coladas vêm como <img data-upload-id="…"> e são
  * trocadas por cid: (imagem incorporada na própria mensagem). Qualquer outra imagem é removida.
  */

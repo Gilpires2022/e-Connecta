@@ -3,7 +3,7 @@ import { Agent, setGlobalDispatcher } from 'undici';
 /**
  * Recuperação da rede depois de o PC adormecer.
  * Ao acordar, as ligações abertas antes de dormir ficam "mortas" e o fetch do Node
- * continuava a falhar ("fetch failed") até o Connecta ser reiniciado.
+ * continuava a falhar ("fetch failed") até o e-Connecta ser reiniciado.
  * Trocar o "dispatcher" global fecha essas ligações e obriga a abrir ligações novas.
  */
 export function resetNetwork(): void {
@@ -37,5 +37,5 @@ export function isNetworkError(err: unknown): boolean {
 
 /** Mensagem simples para o utilizador. */
 export function networkMessage(): string {
-  return 'Não foi possível ligar ao servidor desta conta (sem internet ou servidor lento). O Connecta continua a tentar sozinho a cada minuto.';
+  return 'Não foi possível ligar ao servidor desta conta (sem internet ou servidor lento). O e-Connecta continua a tentar sozinho a cada minuto.';
 }

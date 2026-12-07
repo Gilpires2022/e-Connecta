@@ -2,9 +2,9 @@
 
 Legenda de evidência: **D** = documentado no centro de ajuda oficial; **P** = anunciado na página de produto/blog; **N** = não verificado nesta ronda.
 
-Prioridade Connecta: **MVP** (backlog do documento geral v1.2), **Fase 2**, **Não adotar**.
+Prioridade e-Connecta: **MVP** (backlog do documento geral v1.2), **Fase 2**, **Não adotar**.
 
-| Função | No Superhuman | Evidência | Equivalente Connecta | Prioridade |
+| Função | No Superhuman | Evidência | Equivalente e-Connecta | Prioridade |
 |---|---|---|---|---|
 | Atalhos de teclado em todas as ações | Sim; lista completa na paleta | D | Mapa de atalhos próprio, configurável | MVP |
 | Paleta de comandos | Cmd/Ctrl+K, linguagem natural, mostra atalho | D | Paleta global para Mail, Tarefas, Projetos, Calendário | MVP |
@@ -29,6 +29,6 @@ Prioridade Connecta: **MVP** (backlog do documento geral v1.2), **Fase 2**, **N�
 | Bloqueio de pixels de tracking | Definição de imagens | D | Imagens descarregadas automaticamente na receção; rastreadores bloqueados (ADR-002) | MVP |
 | Colaboração (partilhar conversa, comentar) | Sim | P | Fora do âmbito do MVP | Fase 2+ |
 | Calendário no e-mail | Disponibilidade, e-mail→evento | P | Converter e-mail em evento | MVP (Produtividade avançada) |
-| Converter e-mail em tarefa/projeto | Não anunciado | P | Núcleo do Connecta | MVP |
-| Arquivo em OneDrive (.eml) | Não anunciado | P | Núcleo do Connecta | MVP |
+| Converter e-mail em tarefa/projeto | Não anunciado | P | Núcleo do e-Connecta | MVP |
+| Arquivo em OneDrive (.eml) | Não anunciado | P | Núcleo do e-Connecta | MVP |
 | Assinaturas por conta | N | N | Assinatura por endereço e tipo de envio | MVP |

@@ -1,4 +1,4 @@
-# Connecta — Documentação Geral do Projeto
+# e-Connecta — Documentação Geral do Projeto
 **Versão:** 1.3
 **Data:** 29 de outubro de 2026
 **Estado:** Especificação inicial / MVP em planeamento
@@ -8,7 +8,7 @@
 
 > Fonte: mensagem do Gilberto no projeto Conecta, 14/10/2026. Transcrição integral. Versão anterior em [historico/documento-geral-v1.0.md](historico/documento-geral-v1.0.md).
 
-> **Connecta** é uma plataforma própria para centralizar e-mails, tarefas, projetos, calendário, contactos, documentos e produtividade pessoal/profissional.
+> **e-Connecta** é uma plataforma própria para centralizar e-mails, tarefas, projetos, calendário, contactos, documentos e produtividade pessoal/profissional.
 
 **Slogan provisório:** _Tudo ligado. Tudo em fluxo._
 
@@ -16,7 +16,7 @@
 
 ## 1. Princípios do projeto
 
-O Connecta será criado através de **benchmarking e engenharia reversa de produto**: estudo de funcionalidades, experiência de utilização, fluxos públicos, documentação oficial e projetos open source.
+O e-Connecta será criado através de **benchmarking e engenharia reversa de produto**: estudo de funcionalidades, experiência de utilização, fluxos públicos, documentação oficial e projetos open source.
 
 ### Permitido
 
@@ -64,7 +64,7 @@ connecta/
 │   ├── desktop/             # Tauri + React
 │   └── api/                 # NestJS
 ├── packages/
-│   ├── ui/                  # Design system Connecta
+│   ├── ui/                  # Design system e-Connecta
 │   ├── shared/              # Tipos e utilitários
 │   ├── mail-core/           # Núcleo de e-mail
 │   ├── integrations/        # Google, Microsoft, IMAP, OneDrive
@@ -98,15 +98,15 @@ connecta/
 ### Módulos
 
 ```text
-Connecta Início
-Connecta Mail
-Connecta Tarefas
-Connecta Projetos
-Connecta Calendário
-Connecta Contactos
-Connecta Drive
-Connecta Assistente
-Connecta Definições
+e-Connecta Início
+e-Connecta Mail
+e-Connecta Tarefas
+e-Connecta Projetos
+e-Connecta Calendário
+e-Connecta Contactos
+e-Connecta Drive
+e-Connecta Assistente
+e-Connecta Definições
 ```
 
 ### Proposta de cores por módulo
@@ -176,11 +176,11 @@ Preferência: porta 465 / SSL/TLS
 Alternativa: porta 587 / STARTTLS
 ```
 
-**Obrigatório:** validar e corrigir o certificado SSL apresentado pelo servidor. O Connecta não ignorará certificados inválidos.
+**Obrigatório:** validar e corrigir o certificado SSL apresentado pelo servidor. O e-Connecta não ignorará certificados inválidos.
 
 ---
 
-## 5. Connecta Mail
+## 5. e-Connecta Mail
 
 ### Funcionalidades do MVP
 
@@ -292,7 +292,7 @@ Inclui selo ANBIMA Profissional CPA-20.
 
 ---
 
-## 7. Connecta Tarefas e Projetos
+## 7. e-Connecta Tarefas e Projetos
 
 ### Estrutura
 
@@ -455,9 +455,9 @@ Correio/
 | `.docx` | Pré-visualizar, descarregar e abrir externamente/no Word |
 | `.xlsx` | Pré-visualizar tabelas, descarregar e abrir externamente/no Excel |
 | `.pptx` | Pré-visualizar diapositivos, descarregar e abrir externamente/no PowerPoint |
-| `.txt` | Ler no Connecta |
+| `.txt` | Ler no e-Connecta |
 | `.html` | Pré-visualizar em ambiente isolado |
-| `.pdf` | Visualizar no Connecta |
+| `.pdf` | Visualizar no e-Connecta |
 | `.csv` | Ler em tabela |
 | Imagens | Visualizar, descarregar e associar a tarefas/projetos |
 
@@ -479,7 +479,7 @@ Correio/
 
 - `.doc`, `.xls`, `.ppt`: download e abertura externa no MVP;
 - `.docm`, `.xlsm`, `.pptm`: sinalizar como ficheiros com macros;
-- O Connecta nunca executará macros;
+- O e-Connecta nunca executará macros;
 - Documentos protegidos por palavra-passe serão abertos externamente.
 
 ---
@@ -488,7 +488,7 @@ Correio/
 
 ### Imagens anexadas
 
-Ao receber e-mail com imagens anexadas, o Connecta deverá:
+Ao receber e-mail com imagens anexadas, o e-Connecta deverá:
 
 1. Registar metadados, MIME, tamanho e hash;
 2. Descarregar a imagem para armazenamento temporário seguro;
@@ -506,7 +506,7 @@ Ao receber e-mail com imagens anexadas, o Connecta deverá:
 
 ### Imagens remotas
 
-- Descarregadas automaticamente na receção, pelo servidor do Connecta (proxy), e mostradas sem pedir autorização;
+- Descarregadas automaticamente na receção, pelo servidor do e-Connecta (proxy), e mostradas sem pedir autorização;
 - Exceções: pixels de rastreio invisíveis e e-mails em spam/lixo (carregáveis com um clique);
 - Opção por remetente para bloquear, se o utilizador quiser;
 - Nunca permitir scripts no HTML.
@@ -572,7 +572,7 @@ Fluxos observados:
 Funcionalidades:
 Pontos fortes e limitações:
 Ideias adaptáveis:
-Decisões para o Connecta:
+Decisões para o e-Connecta:
 Licença/riscos:
 ```
 

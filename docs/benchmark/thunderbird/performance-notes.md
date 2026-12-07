@@ -8,7 +8,7 @@
 - **Arquitetura de protocolos**: sincronização básica EWS levou ~11 meses; Graph ~4 meses, graças ao investimento prévio numa arquitetura extensível. A equipa espera reutilizá-la para JMAP.
 - **JMAP**: apontado como mais eficiente que IMAP clássico para sincronização em móveis.
 
-## Lições para o Connecta
+## Lições para o e-Connecta
 
 1. **Camada de protocolo única.** `packages/mail-core` deve definir uma interface comum (listar pastas, sincronizar delta, obter mensagem, enviar, mover, marcar) com adaptadores Graph, Gmail API e IMAP/SMTP. A lição do Thunderbird é que esta abstração reduz drasticamente o custo de cada novo protocolo.
 2. **Sincronização incremental desde o início.** Usar `UIDVALIDITY`/`UIDNEXT` e, se o servidor suportar, `CONDSTORE`/`QRESYNC` no IMAP; `deltaLink` no Graph; `historyId` na Gmail API. Nunca re-descarregar cabeçalhos já conhecidos.

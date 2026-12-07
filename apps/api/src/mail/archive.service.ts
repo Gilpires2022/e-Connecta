@@ -16,7 +16,7 @@ import { buildZip } from './zip';
  * Estrutura: <raiz>\Recebidos de\<pessoa>\*.eml e <raiz>\Enviados para\<pessoa>\*.eml.
  * Uma mensagem com várias pessoas tem uma cópia na pasta de cada uma (a pesquisa mostra-a uma só vez).
  *
- * Os ficheiros só são lidos, nunca alterados. Para a pesquisa ser rápida, o Connecta guarda
+ * Os ficheiros só são lidos, nunca alterados. Para a pesquisa ser rápida, o e-Connecta guarda
  * um índice (assunto, pessoas, data, texto) em apps/api/.cache — fora do OneDrive.
  */
 
@@ -224,8 +224,8 @@ export class ArchiveService implements OnModuleInit {
   }
 
   /**
-   * O arquivo é de quem tem ligada no Connecta a conta que enviou as mensagens arquivadas.
-   * (Outro utilizador do mesmo Connecta não o vê.)
+   * O arquivo é de quem tem ligada no e-Connecta a conta que enviou as mensagens arquivadas.
+   * (Outro utilizador do mesmo e-Connecta não o vê.)
    */
   async allowed(userId: string): Promise<boolean> {
     await this.loadCache();
@@ -275,7 +275,7 @@ export class ArchiveService implements OnModuleInit {
     let remote: { hash: string; url: string }[] = [];
     if (parsed.html) ({ html, remote } = cleanHtml(parsed.html, inline));
     else html = textToHtml(parsed.text ?? '');
-    // Imagens de fora: só as que o Connecta já tinha guardado (nada é pedido ao remetente).
+    // Imagens de fora: só as que o e-Connecta já tinha guardado (nada é pedido ao remetente).
     const have = new Set(
       remote.length
         ? (await this.prisma.remoteImage.findMany({ where: { urlHash: { in: remote.map((r) => r.hash) } }, select: { urlHash: true } })).map((r) => r.urlHash)

@@ -1,16 +1,16 @@
-# ClickUp — Decisões Connecta
+# ClickUp — Decisões e-Connecta
 
 Estado: **aceite** (29/10/2026, aprovado pelo Gilberto) e aplicado no documento geral v1.3, secções 7, 14 e 15.
 
 ## Cobertura atual
 
-- **Já previsto no Connecta (v1.2):** espaços, projetos, listas, tarefas e subtarefas; checklists; etiquetas, prioridades, estados e prazos; responsáveis; recorrência; dependências; comentários e anexos; ligação a e-mails, contactos, documentos e eventos; vistas Lista, Kanban e Calendário; dashboard diário; linha temporal numa fase posterior; criar tarefa a partir de e-mail; pesquisa global; paleta de comandos e atalhos.
+- **Já previsto no e-Connecta (v1.2):** espaços, projetos, listas, tarefas e subtarefas; checklists; etiquetas, prioridades, estados e prazos; responsáveis; recorrência; dependências; comentários e anexos; ligação a e-mails, contactos, documentos e eventos; vistas Lista, Kanban e Calendário; dashboard diário; linha temporal numa fase posterior; criar tarefa a partir de e-mail; pesquisa global; paleta de comandos e atalhos.
 - **Previsto mas pouco detalhado:** estados (sem fluxo por projeto), recorrência (sem modos), dashboard (sem conteúdo definido), lembretes, ligação tarefa↔e-mail (sem regras de conversa).
 - **Ausente:** campos personalizados, tipos de tarefa/marcos, tarefa em várias listas, modelos, automações, registo de tempo, vistas Tabela e guardadas, enviar e-mail a partir da tarefa, e-mail-para-lista, reagendamento de dependências, offline para tarefas, importação.
 
 ## Decisões propostas
 
-| # | Ideia observada | Decisão Connecta | Backlog / fase |
+| # | Ideia observada | Decisão e-Connecta | Backlog / fase |
 |---|---|---|---|
 | C1 | Hierarquia Workspace → Espaço → Pasta → Lista → Tarefa | **Adaptar**: Espaço (área: Pessoal, Mestrado, Grupo Lampreia/HST, Biosphere) → Projeto (opcional) → Lista → Tarefa → Subtarefa. Sem subpastas | Tarefas (MVP) |
 | C2 | Estados por local, em categorias | **Adotar**: estados configuráveis por projeto, cada um numa de 4 categorias fixas (Por fazer, Em curso, Concluído, Cancelado). Kanban agrupa por estado; "concluído" decide-se pela categoria | Tarefas (MVP) |

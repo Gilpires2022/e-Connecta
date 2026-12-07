@@ -4,17 +4,17 @@ Fonte: e-mail automático do cPanel "Client configuration settings for gilberto.
 
 ## Configuração (só ligações seguras)
 
-| Serviço | Servidor | Porta | Segurança | Uso no Connecta |
+| Serviço | Servidor | Porta | Segurança | Uso no e-Connecta |
 |---|---|---|---|---|
 | IMAP | mail.biosphere.pt | 993 | SSL/TLS | **Sim**: leitura e sincronização |
 | SMTP | mail.biosphere.pt | 465 | SSL/TLS | **Sim**: envio |
 | POP3 | mail.biosphere.pt | 995 | SSL/TLS | Não (IMAP preserva pastas e estado) |
-| CalDAV | https://mail.biosphere.pt:2080/calendars/gilberto.pires@biosphere.pt/calendar | 2080 | HTTPS | Fase 2 (Connecta Calendário) |
-| CardDAV | https://mail.biosphere.pt:2080/addressbooks/gilberto.pires@biosphere.pt/addressbook | 2080 | HTTPS | Fase 2 (Connecta Contactos) |
+| CalDAV | https://mail.biosphere.pt:2080/calendars/gilberto.pires@biosphere.pt/calendar | 2080 | HTTPS | Fase 2 (e-Connecta Calendário) |
+| CardDAV | https://mail.biosphere.pt:2080/addressbooks/gilberto.pires@biosphere.pt/addressbook | 2080 | HTTPS | Fase 2 (e-Connecta Contactos) |
 
 - Utilizador: o endereço completo `gilberto.pires@biosphere.pt`. Palavra-passe: a da conta de e-mail. Autenticação obrigatória em IMAP, POP3 e SMTP.
 - As variantes sem SSL indicadas no mesmo e-mail (porta 2079, `http://`) **não serão usadas**.
-- O certificado de `mail.biosphere.pt` não pôde ser verificado a partir do ambiente do Claude (a rede de saída bloqueia estas portas). Verificar no primeiro teste de ligação; o Connecta recusa a ligação se o certificado for inválido.
+- O certificado de `mail.biosphere.pt` não pôde ser verificado a partir do ambiente do Claude (a rede de saída bloqueia estas portas). Verificar no primeiro teste de ligação; o e-Connecta recusa a ligação se o certificado for inválido.
 
 ## Superhuman e a conta Biosphere
 
@@ -32,9 +32,9 @@ Limitações do contorno: as mensagens são cópias reencaminhadas. Pastas, esta
 
 Fontes: https://9to5google.com/2026/01/23/gmail-gmailify-pop-shutting-down/
 
-### Consequência para o Connecta
+### Consequência para o e-Connecta
 
-Confirma a decisão S13 e a secção 4.1 do documento geral v1.2: o Connecta liga a Biosphere (e o Grupo Lampreia) por IMAP/SMTP nativo, com pastas, estado e "Enviados" sincronizados no próprio servidor.
+Confirma a decisão S13 e a secção 4.1 do documento geral v1.2: o e-Connecta liga a Biosphere (e o Grupo Lampreia) por IMAP/SMTP nativo, com pastas, estado e "Enviados" sincronizados no próprio servidor.
 
 ## Nota sobre a conta Gmail
 

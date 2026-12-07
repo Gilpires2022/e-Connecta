@@ -1,4 +1,4 @@
-# Benchmark documental do Connecta
+# Benchmark documental do e-Connecta
 
 Estrutura e regras: secções 1 e 13 do [documento geral v1.3](../product/documento-geral.md).
 

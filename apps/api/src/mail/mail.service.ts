@@ -672,7 +672,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     return a;
   }
 
-  /** Citação da mensagem original (imagens do Connecta retiradas). */
+  /** Citação da mensagem original (imagens do e-Connecta retiradas). */
   private quote(m: EmailMessage, kind: 'reply' | 'forward') {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const when = m.receivedAt.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });

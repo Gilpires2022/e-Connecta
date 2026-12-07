@@ -2,5 +2,5 @@
 pub fn run() {
     tauri::Builder::default()
         .run(tauri::generate_context!())
-        .expect("erro ao iniciar o Connecta Desktop");
+        .expect("erro ao iniciar o e-Connecta Desktop");
 }

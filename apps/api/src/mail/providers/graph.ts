@@ -188,7 +188,7 @@ export class GraphProvider implements MailProvider {
    * para a própria conta — por isso não é usado.)
    */
   async send(mail: MailOptions) {
-    // O Connecta passa sempre listas de { address, name } (ver MailService.deliver).
+    // O e-Connecta passa sempre listas de { address, name } (ver MailService.deliver).
     const list = (v: MailOptions['to']): Address[] =>
       ((Array.isArray(v) ? v.flat() : v ? [v] : []) as (string | { address: string; name?: string })[]).map((a) =>
         typeof a === 'string' ? { address: a } : { address: a.address, name: a.name || undefined },

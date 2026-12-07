@@ -52,14 +52,14 @@ function Offline({ onRetry }: { onRetry: () => void }) {
     <div className="center">
       <div className="card">
         <Brand />
-        <h1>A ligar ao Connecta…</h1>
+        <h1>A ligar ao e-Connecta…</h1>
         <p className="lead">
-          O servidor do Connecta ainda não está a responder. Se acabou de o abrir, espere uns
+          O servidor do e-Connecta ainda não está a responder. Se acabou de o abrir, espere uns
           segundos: esta página tenta de novo sozinha e abre a caixa de entrada quando estiver
           pronto.
         </p>
         <p className="lead small">
-          Se demorar mais de 2 minutos, faça duplo clique no atalho <strong>Connecta</strong> do
+          Se demorar mais de 2 minutos, faça duplo clique no atalho <strong>e-Connecta</strong> do
           Ambiente de Trabalho e não feche a janela preta que aparece.
         </p>
         <button onClick={onRetry}>Tentar agora</button>
@@ -102,7 +102,7 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => voi
         <h1>{isSetup ? 'Criar a sua conta' : 'Entrar'}</h1>
         <p className="lead">
           {isSetup
-            ? 'Primeira vez aqui. Escolha o e-mail e a palavra-passe com que vai entrar no Connecta.'
+            ? 'Primeira vez aqui. Escolha o e-mail e a palavra-passe com que vai entrar no e-Connecta.'
             : 'Bem-vindo de volta.'}
         </p>
         {isSetup && (

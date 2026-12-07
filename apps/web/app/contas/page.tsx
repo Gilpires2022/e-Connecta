@@ -98,7 +98,7 @@ function Contas() {
   }
 
   async function remove(a: Account) {
-    if (!window.confirm(`Desligar ${a.address} do Connecta? (A conta de e-mail em si não é apagada.)`)) return;
+    if (!window.confirm(`Desligar ${a.address} do e-Connecta? (A conta de e-mail em si não é apagada.)`)) return;
     await api(`/accounts/${a.id}`, undefined, 'DELETE').catch((e) =>
       setNotice({ kind: 'error', text: (e as Error).message }),
     );

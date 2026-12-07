@@ -1,8 +1,8 @@
-# Thunderbird — Decisões Connecta
+# Thunderbird — Decisões e-Connecta
 
 Estado: **aceite** (14/10/2026), alinhado com o documento geral v1.2.
 
-| # | Ideia observada | Decisão Connecta | Backlog / fase |
+| # | Ideia observada | Decisão e-Connecta | Backlog / fase |
 |---|---|---|---|
 | T1 | Configuração automática em cascata | **Adaptar**: `autoconfig.<domínio>` e `.well-known` (HTTPS primeiro; HTTP só se o conteúdo for depois validado por ligação TLS), heurística `mail.`/`imap.`/`smtp.`, manual. Sem ISPDB da Mozilla | E-mail (MVP) |
 | T2 | OAuth no browser do sistema com PKCE e verificação de issuer | **Adotar** para Microsoft e Google, na web e no Tauri | E-mail (MVP) |

@@ -20,7 +20,7 @@ interface Item {
   emailMessageId: string | null;
   emailSubject: string | null;
   externalAccountId?: string | null;
-  /** Compromisso que vem do calendário de uma conta (Outlook/Google): só leitura no Connecta. */
+  /** Compromisso que vem do calendário de uma conta (Outlook/Google): só leitura no e-Connecta. */
   source?: { address: string; provider: string; webLink: string | null };
 }
 
@@ -145,7 +145,7 @@ interface Draft {
   done: boolean;
   emailMessageId?: string | null;
   emailSubject?: string | null;
-  /** Conta onde guardar também o compromisso ('' = só no Connecta). */
+  /** Conta onde guardar também o compromisso ('' = só no e-Connecta). */
   syncTo: string;
 }
 
@@ -602,7 +602,7 @@ function ItemModal({
           <>
             <label htmlFor="cal-sync">Guardar também no calendário de</label>
             <select id="cal-sync" value={d.syncTo} onChange={(e) => set('syncTo', e.target.value)}>
-              <option value="">Só no Connecta</option>
+              <option value="">Só no e-Connecta</option>
               {accounts.map((a) => (
                 <option key={a.id} value={a.id}>
                   {CAL_LABEL[a.address] ?? a.address}

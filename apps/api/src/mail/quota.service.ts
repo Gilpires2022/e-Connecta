@@ -10,7 +10,7 @@ import { ArchiveService } from './archive.service';
 /**
  * Espaço das caixas IMAP (por exemplo grupolampreia.com, 1 GB).
  *
- * Várias vezes por dia o Connecta pergunta ao servidor quanto espaço está ocupado. Quando chega
+ * Várias vezes por dia o e-Connecta pergunta ao servidor quanto espaço está ocupado. Quando chega
  * ao limite (70%), guarda logo as mensagens no arquivo do OneDrive ("Enviados para" / "Recebidos de",
  * uma cópia por pessoa) e confere-as. Apagar do servidor só acontece quando o utilizador carrega
  * em "Apagar do servidor" no aviso — e só mensagens que estão guardadas e conferidas no disco.
@@ -83,7 +83,7 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
     try {
       const list = JSON.parse(await fs.readFile(STATE_FILE, 'utf8')) as QuotaState[];
       for (const s of list) {
-        // Um trabalho interrompido (Connecta fechado a meio) volta a ser feito na próxima verificação.
+        // Um trabalho interrompido (e-Connecta fechado a meio) volta a ser feito na próxima verificação.
         if (s.phase === 'exporting' || s.phase === 'cleaning') s.phase = 'error';
         this.states.set(s.accountId, s);
       }

@@ -8,9 +8,9 @@
 - **API**: 100 pedidos/min por token nos planos Free a Business, 1 000 no Business Plus, 10 000 no Enterprise; resposta HTTP 429 com cabeçalhos `X-RateLimit-*`.
 - **Offline limitado**: só leitura de tarefas já abertas e criação de tarefas novas.
 
-## Lições para o Connecta
+## Lições para o e-Connecta
 
-1. **Orçamento de desempenho desde o MVP.** O excesso de configuração (ClickApps, campos, vistas sobre tudo) é a causa provável da lentidão. O Connecta deve ter metas medidas em CI.
+1. **Orçamento de desempenho desde o MVP.** O excesso de configuração (ClickApps, campos, vistas sobre tudo) é a causa provável da lentidão. O e-Connecta deve ter metas medidas em CI.
 2. **Paginação e virtualização** na Lista e no Kanban; nunca carregar todas as tarefas de um espaço.
 3. **Atualizações otimistas**: arrastar no Kanban ou mudar estado aplica-se na interface antes da confirmação do servidor, com reversão em caso de erro.
 4. **Tempo real por WebSockets** (já decidido) só com deltas, não com recarregamento de listas.

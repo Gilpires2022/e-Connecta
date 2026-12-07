@@ -2,7 +2,7 @@
 
 Legenda de evidência: **D** = documentação oficial (support.mozilla.org, wiki, notas de versão, blog); **S** = fonte secundária (Wikipédia, imprensa); **N** = não verificado nesta ronda.
 
-| Função | No Thunderbird | Evidência | Requisito Connecta | Prioridade |
+| Função | No Thunderbird | Evidência | Requisito e-Connecta | Prioridade |
 |---|---|---|---|---|
 | IMAP com TLS | Sim | S | IMAP sobre TLS implícito (993); STARTTLS só se obrigatório | MVP |
 | SMTP com TLS | Sim | S | SMTP 465 (TLS) preferido; 587 STARTTLS como alternativa | MVP |
@@ -31,4 +31,4 @@ Legenda de evidência: **D** = documentação oficial (support.mozilla.org, wiki
 | CalDAV | Sim | S/N | Biosphere (futuro) | Fase 2 |
 | Modo offline | Sim; Caixa de saída | D | Desktop: leitura offline e fila de envio | MVP (desktop) |
 | Exportar .eml | N | N | Arquivo .eml no OneDrive | MVP |
-| Snooze / follow-up / tarefas ligadas | Não nativo | N | Núcleo Connecta | MVP |
+| Snooze / follow-up / tarefas ligadas | Não nativo | N | Núcleo e-Connecta | MVP |

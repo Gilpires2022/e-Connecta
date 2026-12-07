@@ -28,9 +28,9 @@ Por cima disto há uma camada de IA (escrever, resumir, respostas instantâneas,
 - Documentação clara sobre tratamento de dados da IA (retenção de 90 dias para resumos e respostas instantâneas, sem treino com dados do cliente, segundo o próprio fornecedor).
 - Bloqueio de pixels de tracking disponível ao utilizador.
 
-## Limitações (relevantes para o Connecta)
+## Limitações (relevantes para o e-Connecta)
 
-- **Só Gmail e Outlook.** O site diz "Built for teams that use Gmail or Outlook" e não menciona IMAP. As contas Grupo Lampreia e Biosphere (IMAP/SMTP) ficariam de fora. Esta é a lacuna principal que o Connecta cobre.
+- **Só Gmail e Outlook.** O site diz "Built for teams that use Gmail or Outlook" e não menciona IMAP. As contas Grupo Lampreia e Biosphere (IMAP/SMTP) ficariam de fora. Esta é a lacuna principal que o e-Connecta cobre.
 - Sem tarefas, projetos nem arquivo em OneDrive: o foco é exclusivamente e-mail (com calendário leve).
 - IA não granular: não é possível ativar só algumas funções.
 - Read statuses usam rastreio de aberturas, com implicações de RGPD não tratadas no artigo de ajuda.

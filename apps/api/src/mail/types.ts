@@ -10,7 +10,7 @@ export async function buildMime(mail: MailOptions, keepBcc: boolean): Promise<Bu
   return node.build();
 }
 
-/** Pastas que o Connecta mostra (unificadas entre todas as contas). */
+/** Pastas que o e-Connecta mostra (unificadas entre todas as contas). */
 export type Folder = 'inbox' | 'drafts' | 'sent' | 'archive' | 'junk' | 'trash';
 export const FOLDERS: Folder[] = ['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash'];
 

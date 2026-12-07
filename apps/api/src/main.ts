@@ -19,7 +19,7 @@ async function bootstrap() {
   });
   const port = Number(process.env.API_PORT ?? 4000);
   await app.listen(port);
-  console.log(`Connecta API pronta em http://localhost:${port}`);
+  console.log(`e-Connecta API pronta em http://localhost:${port}`);
   const has = (p: string) =>
     (process.env[`${p}_CLIENT_ID`] ?? '').trim() && (process.env[`${p}_CLIENT_SECRET`] ?? '').trim()
       ? 'configurado'

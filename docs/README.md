@@ -1,4 +1,4 @@
-# Documentação do Connecta
+# Documentação do e-Connecta
 
 - [product/documento-geral.md](product/documento-geral.md): documento geral v1.3 (fonte de verdade).
 - [product/historico/](product/historico/): versões anteriores (v1.0 e v1.2), mantidas como estavam.

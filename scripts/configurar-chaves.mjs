@@ -52,10 +52,10 @@ function problem(key, v) {
 function summary() {
   console.log('\nResumo:');
   for (const [key] of KEYS) console.log(`  ${key}: ${current(key) ? 'preenchido' : 'VAZIO'}`);
-  console.log('\nDiga ao Claude "feito" para ele reiniciar o Connecta.\n');
+  console.log('\nDiga ao Claude "feito" para ele reiniciar o e-Connecta.\n');
 }
 
-console.log(`\nConfigurar chaves do Connecta (ficheiro: ${envPath})`);
+console.log(`\nConfigurar chaves do e-Connecta (ficheiro: ${envPath})`);
 console.log('Cole cada valor (botão direito do rato cola no terminal) e carregue Enter.');
 console.log('Para manter o valor que já existe, carregue só Enter.\n');
 

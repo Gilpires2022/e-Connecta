@@ -1,14 +1,14 @@
-﻿# Atualiza a cópia do código do Connecta no OneDrive.
+﻿# Atualiza a cópia do código do e-Connecta no OneDrive.
 #
-#   SOFTWARES PRÓPRIOS\Connecta\                     -> versão mais recente
-#   SOFTWARES PRÓPRIOS\Connecta\Versões anteriores\  -> cada versão antiga, com a data no nome
+#   SOFTWARES PRÓPRIOS\e-Connecta\                     -> versão mais recente
+#   SOFTWARES PRÓPRIOS\e-Connecta\Versões anteriores\  -> cada versão antiga, com a data no nome
 #
 # Só copia o código guardado (git). Nunca copia o .env, senhas, chaves nem a base de dados.
 $ErrorActionPreference = 'Stop'
 
 $origem = 'C:\dev\connecta'
 $base = Join-Path $env:USERPROFILE 'OneDrive\DOCUMENTOS GILBERTO\DOCUMENTOS  - GILBERTO\SOFTWARES PRÓPRIOS'
-$dest = Join-Path $base 'Connecta'
+$dest = Join-Path $base 'e-Connecta'
 $anteriores = Join-Path $dest 'Versões anteriores'
 
 function Nome-Livre([string]$pasta, [string]$nome) {
@@ -31,18 +31,18 @@ function Data-Da-Versao([string]$pasta) {
 }
 
 Write-Host ''
-Write-Host ' === Atualizar cópia do Connecta no OneDrive ===' -ForegroundColor Cyan
+Write-Host ' === Atualizar cópia do e-Connecta no OneDrive ===' -ForegroundColor Cyan
 Write-Host ''
 
 # O código tem de estar todo guardado antes de copiar.
 $porGuardar = git -C $origem status --porcelain
 if ($porGuardar) {
-  Write-Host ' Atenção: há alterações ainda não guardadas no Connecta. Vou copiar a última versão guardada.' -ForegroundColor Yellow
+  Write-Host ' Atenção: há alterações ainda não guardadas no e-Connecta. Vou copiar a última versão guardada.' -ForegroundColor Yellow
 }
 
 New-Item -ItemType Directory -Force -Path $anteriores | Out-Null
 
-# 1) A versão que está agora na pasta Connecta passa para "Versões anteriores".
+# 1) A versão que está agora na pasta e-Connecta passa para "Versões anteriores".
 $atuais = @(Get-ChildItem -LiteralPath $dest -Force | Where-Object { $_.Name -ne 'Versões anteriores' })
 if ($atuais.Count -gt 0) {
   $nome = Data-Da-Versao $dest
@@ -76,7 +76,7 @@ $commit = git -C $origem log -1 --format='%h - %s'
   "Versão de $agora",
   "Último registo: $commit",
   '',
-  'Esta pasta é uma CÓPIA do código. O Connecta funciona a partir de C:\dev\connecta.',
+  'Esta pasta é uma CÓPIA do código. O e-Connecta funciona a partir de C:\dev\connecta.',
   'Para instalar noutro computador, veja COMO INSTALAR.txt.'
 ) | Set-Content -LiteralPath (Join-Path $dest 'VERSÃO.txt') -Encoding UTF8
 

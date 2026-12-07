@@ -10,7 +10,7 @@ Fluxos reconstruídos a partir do centro de ajuda oficial. Passos inferidos marc
 4. As Listas guardam as tarefas; as tarefas têm subtarefas (vários níveis se o ClickApp estiver ativo).
 5. Cada novo Espaço, Pasta ou Lista nasce com as vistas Lista e Quadro.
 
-**Nota Connecta:** para o Gilberto, os Espaços correspondem às áreas de vida (Pessoal, Mestrado, Grupo Lampreia/HST, Biosphere) e as Pastas aos Projetos. Três níveis acima da tarefa chegam.
+**Nota e-Connecta:** para o Gilberto, os Espaços correspondem às áreas de vida (Pessoal, Mestrado, Grupo Lampreia/HST, Biosphere) e as Pastas aos Projetos. Três níveis acima da tarefa chegam.
 
 ## C2. Criar e acompanhar uma tarefa
 
@@ -41,7 +41,7 @@ Fluxos reconstruídos a partir do centro de ajuda oficial. Passos inferidos marc
 3. As respostas aparecem no histórico da tarefa e na caixa do utilizador.
 4. Se o destinatário mudar o assunto, as respostas deixam de chegar à tarefa.
 
-**Nota Connecta:** no Connecta o e-mail é o módulo central. O fluxo inverte-se: o utilizador parte do e-mail, cria a tarefa, e a conversa continua ligada pelos cabeçalhos `Message-ID`/`In-Reply-To`/`References`, que resistem a mudanças de assunto.
+**Nota e-Connecta:** no e-Connecta o e-mail é o módulo central. O fluxo inverte-se: o utilizador parte do e-mail, cria a tarefa, e a conversa continua ligada pelos cabeçalhos `Message-ID`/`In-Reply-To`/`References`, que resistem a mudanças de assunto.
 
 ## C6. Criar tarefa por e-mail
 

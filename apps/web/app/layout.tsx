@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Connecta',
+  title: 'e-Connecta',
   description: 'Tudo ligado. Tudo em fluxo.',
 };
 

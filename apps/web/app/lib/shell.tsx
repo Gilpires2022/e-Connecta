@@ -9,7 +9,7 @@ export function Brand() {
   return (
     <Link href="/" className="brand" style={{ color: 'inherit', textDecoration: 'none' }}>
       <div className="brand-mark" aria-hidden />
-      <span className="brand-name">Connecta</span>
+      <span className="brand-name">e-Connecta</span>
     </Link>
   );
 }
@@ -93,7 +93,7 @@ function Reminders() {
         if ('Notification' in window && Notification.permission === 'granted') {
           for (const it of fresh) {
             const when = new Date(it.start);
-            new Notification(`Connecta: ${it.title}`, {
+            new Notification(`e-Connecta: ${it.title}`, {
               body: it.allDay
                 ? when.toLocaleDateString('pt-PT')
                 : when.toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),

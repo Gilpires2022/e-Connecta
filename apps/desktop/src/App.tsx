@@ -3,7 +3,7 @@ import { MODULES } from '@connecta/shared';
 export function App() {
   return (
     <main style={{ fontFamily: 'system-ui, sans-serif', padding: 32 }}>
-      <h1>Connecta Desktop</h1>
+      <h1>e-Connecta Desktop</h1>
       <p>Tudo ligado. Tudo em fluxo.</p>
       <ul>
         {MODULES.map((m) => (

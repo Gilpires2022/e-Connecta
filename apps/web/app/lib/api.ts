@@ -4,7 +4,7 @@ export interface User {
   name: string;
 }
 
-/** Chama a API do Connecta através do proxy /api (mesmo endereço do site). */
+/** Chama a API do e-Connecta através do proxy /api (mesmo endereço do site). */
 export async function api<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: method ?? (body === undefined ? 'GET' : 'POST'),

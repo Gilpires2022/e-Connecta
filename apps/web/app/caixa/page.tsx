@@ -220,7 +220,7 @@ function Caixa() {
     setComposing(false);
   }
 
-  /** Abre uma mensagem encontrada: do Connecta ou do arquivo do OneDrive. */
+  /** Abre uma mensagem encontrada: do e-Connecta ou do arquivo do OneDrive. */
   function openFound(m: Found) {
     setComposing(false);
     if (m.source === 'archive') {
@@ -549,7 +549,7 @@ function Reader({
     if (!m) return '';
     const origin = window.location.origin;
     const body = m.html.replace(/__CONNECTA_IMG__\//g, `${origin}/api/mail/image/`);
-    // CSP: nada de scripts, nada de pedidos externos; só imagens do próprio Connecta.
+    // CSP: nada de scripts, nada de pedidos externos; só imagens do próprio e-Connecta.
     return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src ${origin} data:; style-src 'unsafe-inline'; font-src data:;">
 <base target="_blank">

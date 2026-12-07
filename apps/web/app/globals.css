@@ -57,7 +57,7 @@ body {
   margin-bottom: 24px;
 }
 
-/* Ícone do Connecta (aprovado a 7/12/2026): 38 px no cabeçalho, 56 px nos ecrãs de entrada */
+/* Ícone do e-Connecta (aprovado a 7/12/2026): 38 px no cabeçalho, 56 px nos ecrãs de entrada */
 .brand-mark {
   width: 38px;
   height: 38px;
@@ -1699,7 +1699,7 @@ textarea {
   color: var(--text);
 }
 
-/* ---------- Procurar mensagem (pastas do Connecta + arquivo do OneDrive) ---------- */
+/* ---------- Procurar mensagem (pastas do e-Connecta + arquivo do OneDrive) ---------- */
 .finder-open {
   width: 100%;
   margin-top: 8px;

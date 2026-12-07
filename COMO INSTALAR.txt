@@ -1,11 +1,11 @@
 CONNECTA - COMO INSTALAR NOUTRO COMPUTADOR (Windows)
 =====================================================
 
-Esta pasta tem o codigo do Connecta. NAO tem senhas nem chaves:
+Esta pasta tem o codigo do e-Connecta. NAO tem senhas nem chaves:
 o ficheiro .env (palavras-passe, chaves do Google e da Microsoft) fica so no
-computador onde o Connecta foi instalado e nunca e copiado.
+computador onde o e-Connecta foi instalado e nunca e copiado.
 
-IMPORTANTE: nao corra o Connecta a partir do OneDrive. O OneDrive estraga
+IMPORTANTE: nao corra o e-Connecta a partir do OneDrive. O OneDrive estraga
 as pastas de programas (node_modules) e a base de dados. Copie primeiro
 para C:\dev\connecta, como em baixo.
 

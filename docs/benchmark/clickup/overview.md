@@ -19,7 +19,7 @@ O número 3.5.402 é a versão da **aplicação desktop** (Windows, também macO
 
 O ClickUp é a referência mais completa (e mais pesada) do mercado em gestão de tarefas configurável. Organiza o trabalho numa hierarquia **Workspace → Espaço → Pasta (opcional) → Lista → Tarefa → Subtarefa**, com estados próprios por local, campos personalizados, tipos de tarefa, dependências, recorrência muito detalhada e mais de 15 vistas sobre os mesmos dados. Em 2026 o foco do produto passou para IA (Brain², Super Agents, AI Notetaker).
 
-Para o Connecta interessa como **catálogo de funções de tarefas e projetos**, para decidir o que entra no MVP, o que fica para depois e o que se rejeita para manter o produto simples para um utilizador com cinco contas de e-mail.
+Para o e-Connecta interessa como **catálogo de funções de tarefas e projetos**, para decidir o que entra no MVP, o que fica para depois e o que se rejeita para manter o produto simples para um utilizador com cinco contas de e-mail.
 
 ## Pontos fortes
 
@@ -31,7 +31,7 @@ Para o Connecta interessa como **catálogo de funções de tarefas e projetos**,
 - Dashboards configuráveis por widgets; vistas Gantt com linhas de base, Workload e Calendário.
 - API pública documentada (REST v2, OAuth, webhooks), útil para importação futura.
 
-## Limitações (relevantes para o Connecta)
+## Limitações (relevantes para o e-Connecta)
 
 - **Complexidade**: dezenas de "ClickApps" a ligar e desligar; as avaliações públicas citam curva de aprendizagem elevada.
 - **Desempenho**: lentidão e bloqueios em projetos grandes são a queixa mais frequente em avaliações (Capterra: 78 % das menções a desempenho são negativas).

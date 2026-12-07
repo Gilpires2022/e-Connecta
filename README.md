@@ -1,4 +1,4 @@
-# Connecta
+# e-Connecta
 
 > Tudo ligado. Tudo em fluxo.
 
@@ -12,7 +12,7 @@ apps/
   desktop/        Tauri 2 + React + Vite
   api/            NestJS
 packages/
-  ui/             Design system Connecta
+  ui/             Design system e-Connecta
   shared/         Tipos e utilitários
   mail-core/      Núcleo de e-mail
   integrations/   Google, Microsoft, IMAP, OneDrive

@@ -1,22 +1,22 @@
 @echo off
-rem Arranca o Connecta: Docker (base de dados), API e site.
+rem Arranca o e-Connecta: Docker (base de dados), API e site.
 rem Duplo clique: arranca (se preciso) e abre a caixa de entrada no browser.
 rem Com /arranque (usado no arranque do Windows): arranca sem abrir o browser.
-rem Deixe esta janela aberta enquanto usa o Connecta (pode minimizar).
-title Connecta
+rem Deixe esta janela aberta enquanto usa o e-Connecta (pode minimizar).
+title e-Connecta
 cd /d C:\dev\connecta
 set "ABRIR=1"
 if /i "%~1"=="/arranque" set "ABRIR=0"
 set "ESPERA=%SystemRoot%\System32\timeout.exe"
 
 echo.
-echo  === Connecta ===
+echo  === e-Connecta ===
 echo.
 
-rem Se o Connecta ja estiver a correr, basta abrir a pagina.
+rem Se o e-Connecta ja estiver a correr, basta abrir a pagina.
 curl -s -m 3 -o nul http://localhost:4000/health
 if not errorlevel 1 (
-  echo  O Connecta ja esta a funcionar.
+  echo  O e-Connecta ja esta a funcionar.
   if "%ABRIR%"=="1" start "" http://localhost:3300/caixa
   "%ESPERA%" /t 3 /nobreak >nul
   exit /b 0
@@ -40,9 +40,9 @@ if errorlevel 1 goto erro_bd
 call pnpm db:migrate >nul 2>&1
 
 echo.
-echo  A arrancar o Connecta. Endereco: http://localhost:3300/caixa
+echo  A arrancar o e-Connecta. Endereco: http://localhost:3300/caixa
 echo.
-echo  NAO FECHE ESTA JANELA enquanto usa o Connecta (pode minimizar).
+echo  NAO FECHE ESTA JANELA enquanto usa o e-Connecta (pode minimizar).
 echo.
 if "%ABRIR%"=="1" start "" cmd /c ""%ESPERA%" /t 35 /nobreak >nul & start http://localhost:3300/caixa"
 call pnpm dev

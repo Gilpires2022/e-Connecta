@@ -1,8 +1,8 @@
 # Thunderbird — Material visual público
 
-O Thunderbird é open source, mas a **marca, logótipo e arte** são da Mozilla Foundation e não estão sob a licença do código. Não se copiam imagens nem ícones para o repositório do Connecta.
+O Thunderbird é open source, mas a **marca, logótipo e arte** são da Mozilla Foundation e não estão sob a licença do código. Não se copiam imagens nem ícones para o repositório do e-Connecta.
 
-| Fonte | O que mostra | Uso no Connecta |
+| Fonte | O que mostra | Uso no e-Connecta |
 |---|---|---|
 | https://support.mozilla.org/en-US/kb/signatures | Ecrã de definições de assinatura por conta | Referência para o editor de assinaturas por conta |
 | https://support.mozilla.org/kb/remote-content-in-messages | Barra de aviso de conteúdo remoto e menu de exceções | Referência de fluxo de privacidade |

@@ -1,4 +1,4 @@
-// Exporta uma caixa IMAP ligada no Connecta para ficheiros .eml (com anexos), organizados por pessoa.
+// Exporta uma caixa IMAP ligada no e-Connecta para ficheiros .eml (com anexos), organizados por pessoa.
 //
 // Uso (a partir de C:\dev\connecta\apps\api):
 //   node scripts/exportar-caixa.cjs contar   --conta gilberto.pires@grupolampreia.com
@@ -6,7 +6,7 @@
 //   node scripts/exportar-caixa.cjs conferir --conta ... --destino "..."
 //
 // "contar" e "conferir" só leem. "exportar" só lê do servidor e escreve no disco: nada é apagado.
-// As credenciais vêm da base de dados do Connecta (cifradas) e da chave do .env. Nunca são escritas.
+// As credenciais vêm da base de dados do e-Connecta (cifradas) e da chave do .env. Nunca são escritas.
 const { resolve, join, dirname } = require('node:path');
 const fs = require('node:fs');
 const { createHash, createDecipheriv } = require('node:crypto');
@@ -17,7 +17,7 @@ const { ImapFlow } = require('imapflow');
 // Uma cópia da mensagem por pessoa: destinatários em "Enviados para", remetente em "Recebidos de".
 const PASTA_ENVIADOS = 'Enviados para';
 const PASTA_RECEBIDOS = 'Recebidos de';
-/** Endereços das contas do próprio utilizador no Connecta (mensagens delas contam como enviadas). */
+/** Endereços das contas do próprio utilizador no e-Connecta (mensagens delas contam como enviadas). */
 let MEUS = new Set();
 const MANIFESTO = '_exportacao-connecta.jsonl';
 
@@ -51,7 +51,7 @@ async function lerConta(endereco) {
       'SELECT address, credentials, "imapHost", "imapPort" FROM "EmailAccount" WHERE lower(address) = lower($1) AND "imapHost" IS NOT NULL LIMIT 1',
       [endereco],
     );
-    if (!r.rows[0]) throw new Error(`A conta ${endereco} não está ligada no Connecta (ou não é IMAP).`);
+    if (!r.rows[0]) throw new Error(`A conta ${endereco} não está ligada no e-Connecta (ou não é IMAP).`);
     const meus = await db.query(
       'SELECT lower(address) a FROM "EmailAccount" WHERE "userId" = (SELECT "userId" FROM "EmailAccount" WHERE lower(address) = lower($1) LIMIT 1)',
       [endereco],

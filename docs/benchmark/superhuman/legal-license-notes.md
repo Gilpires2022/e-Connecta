@@ -18,8 +18,8 @@
 
 ## Cuidados para a implementação
 
-- **Nomes**: não usar "Split Inbox", "Remind Me", "Instant Reply", "Instant Intro", "Superhuman Command" ou "Superhuman AI" na interface do Connecta. Usar nomes próprios (ex.: "Vistas", "Adiar", "Resposta rápida", "Comando").
-- **Atalhos**: atalhos de uma tecla (C, R, F, E...) são convenções comuns em clientes de e-mail; ainda assim, definir o mapa do Connecta de forma independente e documentar a origem de cada escolha.
+- **Nomes**: não usar "Split Inbox", "Remind Me", "Instant Reply", "Instant Intro", "Superhuman Command" ou "Superhuman AI" na interface do e-Connecta. Usar nomes próprios (ex.: "Vistas", "Adiar", "Resposta rápida", "Comando").
+- **Atalhos**: atalhos de uma tecla (C, R, F, E...) são convenções comuns em clientes de e-mail; ainda assim, definir o mapa do e-Connecta de forma independente e documentar a origem de cada escolha.
 - **Read statuses**: rastrear aberturas de destinatários implica tratamento de dados pessoais de terceiros. No contexto RGPD/ePrivacy deve ser avaliado antes de qualquer implementação; por defeito, não implementar.
 - **IA**: se adotada, documentar fornecedor, retenção e base legal; consentimento explícito e granular (secção 12 do documento geral v1.2).
-- **Afiliação**: nenhuma comunicação do Connecta deve sugerir equivalência ou afiliação ao Superhuman.
+- **Afiliação**: nenhuma comunicação do e-Connecta deve sugerir equivalência ou afiliação ao Superhuman.

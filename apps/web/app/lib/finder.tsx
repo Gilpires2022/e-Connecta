@@ -6,7 +6,7 @@ import { Attachment, Composer, ComposePrefill, fmtSize } from './composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from './image-viewer';
 
 /**
- * "Procurar mensagem": uma só pesquisa nas pastas do Connecta e no arquivo do OneDrive (.eml).
+ * "Procurar mensagem": uma só pesquisa nas pastas do e-Connecta e no arquivo do OneDrive (.eml).
  * Filtros: palavras (assunto/texto), pessoa, conta, pasta, datas e anexos.
  */
 
@@ -259,8 +259,8 @@ export function Finder({
             <span>Onde</span>
             <select value={f.where} onChange={(e) => set('where', e.target.value)}>
               <option value="">Em todo o lado</option>
-              <optgroup label="No Connecta">
-                <option value="connecta">Todas as pastas do Connecta</option>
+              <optgroup label="No e-Connecta">
+                <option value="connecta">Todas as pastas do e-Connecta</option>
                 {(Object.keys(FOLDER_TAG) as Folder[]).map((k) => (
                   <option key={k} value={k}>
                     {FOLDER_TAG[k]}

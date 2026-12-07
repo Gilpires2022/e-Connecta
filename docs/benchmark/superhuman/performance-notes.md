@@ -6,7 +6,7 @@
 - A página de produto afirma poupança de "4 horas por pessoa por semana" e que o autocorretor aumenta a velocidade de escrita em 30–50%.
 - **Nenhuma fonte consultada descreve a técnica** (cache, pré-carregamento, modo offline, metas de latência). São alegações de marketing, sem metodologia publicada.
 
-## Leitura para o Connecta
+## Leitura para o e-Connecta
 
 A velocidade percebida vem sobretudo de:
 
@@ -14,7 +14,7 @@ A velocidade percebida vem sobretudo de:
 2. **Menos decisões por mensagem**: divisões orientadas a ação, snooze e follow-up retiram itens da vista.
 3. **Menos escrita**: snippets, respostas instantâneas e IA.
 
-## Metas propostas para o Connecta (a validar em testes próprios)
+## Metas propostas para o e-Connecta (a validar em testes próprios)
 
 | Métrica | Meta inicial | Como medir |
 |---|---|---|

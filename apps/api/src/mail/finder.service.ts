@@ -6,7 +6,7 @@ import { norm, terms } from './search';
 import { FOLDERS, type Address, type Folder } from './types';
 
 /**
- * "Procurar mensagem": uma só pesquisa nas pastas do Connecta e no arquivo de ficheiros .eml.
+ * "Procurar mensagem": uma só pesquisa nas pastas do e-Connecta e no arquivo de ficheiros .eml.
  * Cada filtro preenchido tem de bater certo (texto, pessoa, conta, pasta, datas, anexos).
  */
 
@@ -16,7 +16,7 @@ export interface FindOptions {
   scope?: 'all' | 'subject';
   person?: string;
   accountId?: string;
-  /** '' = tudo; 'connecta' = todas as pastas do Connecta; uma pasta; 'arquivo' / 'arquivo-recebidos' / 'arquivo-enviados'. */
+  /** '' = tudo; 'connecta' = todas as pastas do e-Connecta; uma pasta; 'arquivo' / 'arquivo-recebidos' / 'arquivo-enviados'. */
   where?: string;
   from?: string;
   to?: string;
@@ -110,7 +110,7 @@ export class FinderService {
     const keyOf = (subject: string, date: Date, minuteShift = 0) =>
       `${norm(subject)}|${Math.floor(date.getTime() / 60_000) + minuteShift}`;
 
-    // ---------- Pastas do Connecta ----------
+    // ---------- Pastas do e-Connecta ----------
     if (wantDb) {
       const folder = (FOLDERS as string[]).includes(where) ? where : undefined;
       const headWords = [...pt.words, ...(pt.email ? [pt.email] : [])];
@@ -214,7 +214,7 @@ export class FinderService {
           const people = `${peopleText(e.fromName, e.fromAddress, e.to, e.cc)} ${norm(e.person)}`;
           if (!personMatches(pt, people)) continue;
         }
-        // A mesma mensagem ainda no servidor: mostra só a do Connecta.
+        // A mesma mensagem ainda no servidor: mostra só a do e-Connecta.
         if (e.messageId && seenIds.has(e.messageId.toLowerCase())) continue;
         // Cópias da mesma mensagem nas pastas de várias pessoas: mostra só uma.
         // Com o filtro de pessoa, prefere a cópia que está na pasta dessa pessoa.
@@ -257,7 +257,7 @@ export class FinderService {
     };
   }
 
-  /** Sugestões de pessoas: pastas do arquivo e remetentes frequentes no Connecta. */
+  /** Sugestões de pessoas: pastas do arquivo e remetentes frequentes no e-Connecta. */
   async people(userId: string): Promise<string[]> {
     const rows = await this.prisma.emailMessage.groupBy({
       by: ['fromName', 'fromAddress'],

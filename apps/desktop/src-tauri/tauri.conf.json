@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Connecta",
+  "productName": "e-Connecta",
   "version": "0.0.0",
   "identifier": "pt.connecta.desktop",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Connecta",
+        "title": "e-Connecta",
         "width": 1280,
         "height": 800,
         "minWidth": 960,

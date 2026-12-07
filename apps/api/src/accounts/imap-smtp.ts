@@ -49,7 +49,7 @@ export function explainMailError(err: unknown, server: string): string {
   if (CERT_CODES.has(code)) {
     return (
       `O certificado de segurança de ${server} não é válido (${code}). ` +
-      'Por segurança o Connecta não aceita certificados inválidos. ' +
+      'Por segurança o e-Connecta não aceita certificados inválidos. ' +
       'É preciso pedir a quem gere o servidor que corrija o certificado SSL.'
     );
   }

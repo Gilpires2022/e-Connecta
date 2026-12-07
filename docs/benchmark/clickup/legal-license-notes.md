@@ -17,10 +17,10 @@
 ## Decisão para este projeto
 
 - **Só documentação pública, lida manualmente.** Nesta ronda não se instalou nem se inspecionou a app 3.5.402, não se fez scraping e não se usou a API.
-- Os nomes de funções genéricas (lista, quadro, dependência, recorrência) são conceitos comuns da área; o Connecta usa nomes próprios em português e o seu próprio design.
+- Os nomes de funções genéricas (lista, quadro, dependência, recorrência) são conceitos comuns da área; o e-Connecta usa nomes próprios em português e o seu próprio design.
 - Não reproduzir a interface, ícones, cores, textos de ajuda nem nomes próprios do ClickUp ("ClickApps", "Everything", "Brain", "Super Agents").
 - **Importação futura** (Fase 3): só pela API pública v2, com token do próprio utilizador, respeitando os [Termos de Programador](https://clickup.com/terms/developer-terms) e os limites de pedidos. Rever esses termos antes de implementar.
-- Não usar o nome ou logótipo ClickUp na interface do Connecta, salvo para identificar a origem numa importação ("Importar do ClickUp"), o que é uso descritivo; confirmar antes de lançar.
+- Não usar o nome ou logótipo ClickUp na interface do e-Connecta, salvo para identificar a origem numa importação ("Importar do ClickUp"), o que é uso descritivo; confirmar antes de lançar.
 
 ## Feito nesta análise
 

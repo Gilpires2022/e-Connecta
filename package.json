@@ -2,7 +2,7 @@
   "name": "connecta",
   "version": "0.0.0",
   "private": true,
-  "description": "Connecta — Tudo ligado. Tudo em fluxo.",
+  "description": "e-Connecta — Tudo ligado. Tudo em fluxo.",
   "packageManager": "pnpm@10.20.0",
   "engines": {
     "node": ">=22"

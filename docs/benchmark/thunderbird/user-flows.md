@@ -15,7 +15,7 @@ Fluxos reconstruídos a partir da documentação pública oficial. Passos inferi
 4. Mostra a proposta (servidor, porta, segurança, autenticação); o utilizador confirma ou ajusta.
 5. Testa a ligação e grava; a palavra-passe vai para o gestor de credenciais, protegido pela palavra-passe principal se definida (política reforçada na 153).
 
-**Nota Connecta:** para `mail.biosphere.pt` (cPanel) e `grupolampreia.com`, a heurística `mail.`/domínio é exatamente o que encontraria os servidores do documento geral.
+**Nota e-Connecta:** para `mail.biosphere.pt` (cPanel) e `grupolampreia.com`, a heurística `mail.`/domínio é exatamente o que encontraria os servidores do documento geral.
 
 ## T2. Adicionar conta com OAuth 2.0 (Gmail, Microsoft)
 
@@ -31,7 +31,7 @@ Fluxos reconstruídos a partir da documentação pública oficial. Passos inferi
 2. Thunderbird mostra alerta e oferece adicionar uma **exceção de segurança** para esse servidor. **(inferido do comportamento documentado de exceções de certificado; a 153 corrigiu mensagens que tratavam todos os erros TLS como "não confiável")**
 3. Se aceite, o certificado passa a ser confiável para aquele servidor.
 
-**Nota Connecta:** este é o passo que o Connecta **não** reproduz (secção 4.2, v1.2). Em vez de exceção, o Connecta mostra o motivo exato (nome, validade, cadeia) e sugere o nome de servidor coberto pelo certificado.
+**Nota e-Connecta:** este é o passo que o e-Connecta **não** reproduz (secção 4.2, v1.2). Em vez de exceção, o e-Connecta mostra o motivo exato (nome, validade, cadeia) e sugere o nome de servidor coberto pelo certificado.
 
 ## T4. Configurar assinatura por conta/identidade
 

@@ -1,6 +1,6 @@
 /**
  * Calendários das contas (Outlook/Hotmail via Microsoft Graph e Google Calendar).
- * Leitura dos compromissos e criação/alteração/remoção dos que o Connecta lá guarda.
+ * Leitura dos compromissos e criação/alteração/remoção dos que o e-Connecta lá guarda.
  */
 
 export interface ExternalEvent {
@@ -24,7 +24,7 @@ export interface EventInput {
   reminderMinutes: number | null;
 }
 
-/** Sem permissão de calendário (conta ligada antes de o Connecta a pedir). */
+/** Sem permissão de calendário (conta ligada antes de o e-Connecta a pedir). */
 export class CalendarPermissionError extends Error {}
 
 const TZ = 'Europe/Lisbon';
