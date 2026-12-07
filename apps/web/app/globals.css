@@ -57,11 +57,17 @@ body {
   margin-bottom: 24px;
 }
 
+/* Ícone do Connecta (aprovado a 7/12/2026): 38 px no cabeçalho, 56 px nos ecrãs de entrada */
 .brand-mark {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  width: 38px;
+  height: 38px;
+  flex: none;
+  background: url('/connecta-icone.png') center / contain no-repeat;
+}
+
+.card .brand-mark {
+  width: 56px;
+  height: 56px;
 }
 
 .brand-name {
