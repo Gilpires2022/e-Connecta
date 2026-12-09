@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { BodyEditor, BodyEditorHandle } from './body-editor';
+import { CopiedMails, getCopiedMails, mailsAsUploads } from './copied-mails';
 
 export interface Address {
   name?: string;
@@ -88,12 +89,15 @@ export function Composer({
   mode,
   original,
   prefill,
+  initialUploads,
   onClose,
   onSent,
 }: {
   mode: ComposeMode;
   original?: OriginalMessage;
   prefill?: ComposePrefill;
+  /** Ficheiros já anexados ao abrir (ex.: e-mails reencaminhados como anexos). */
+  initialUploads?: Uploaded[];
   /** note: aviso a mostrar (ex.: "Guardada nos Rascunhos"). saved: ficou guardada nos Rascunhos. */
   onClose: (note?: string, saved?: boolean) => void;
   onSent: (msg: string) => void;
@@ -131,7 +135,10 @@ export function Composer({
   });
   const editor = useRef<BodyEditorHandle>(null);
   const [pasting, setPasting] = useState(0);
-  const [uploads, setUploads] = useState<Uploaded[]>([]);
+  const [uploads, setUploads] = useState<Uploaded[]>(initialUploads ?? []);
+  /** E-mails copiados na lista, prontos a colar como anexos. */
+  const [copied, setCopied] = useState<CopiedMails | null>(null);
+  const [pastingMails, setPastingMails] = useState(false);
   const [uploading, setUploading] = useState(0);
   const [keepAtts, setKeepAtts] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -139,7 +146,7 @@ export function Composer({
 
   // ---------- Rascunho automático ----------
   /** Há alterações ainda não guardadas nos Rascunhos. */
-  const dirty = useRef(false);
+  const dirty = useRef(Boolean(initialUploads?.length));
   /** Rascunho guardado antes (substituído pela versão seguinte, apagado ao enviar). */
   const savedDraft = useRef<{ accountId: string; providerId: string } | null>(null);
   const saving = useRef<Promise<boolean> | null>(null);
@@ -292,6 +299,42 @@ export function Composer({
     }
   }
 
+  // Vê se há e-mails copiados (também quando volta a esta janela).
+  useEffect(() => {
+    const check = () => setCopied(getCopiedMails());
+    check();
+    window.addEventListener('focus', check);
+    window.addEventListener('storage', check);
+    return () => {
+      window.removeEventListener('focus', check);
+      window.removeEventListener('storage', check);
+    };
+  }, []);
+
+  /** Cola os e-mails copiados na lista: entram como anexos (.eml). */
+  async function pasteMails() {
+    const c = getCopiedMails();
+    if (!c) return;
+    setPastingMails(true);
+    try {
+      const added = await mailsAsUploads(c.ids);
+      setUploads((u) => [...u, ...added.filter((a) => !u.some((x) => x.filename === a.filename))]);
+      touch();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setPastingMails(false);
+    }
+  }
+
+  /** Ctrl+V com e-mails copiados no e-Connecta: anexa-os em vez de colar o texto. */
+  function onPasteText(text: string): boolean {
+    const c = getCopiedMails();
+    if (!c || text.replace(/\r\n/g, '\n').trim() !== c.text.trim()) return false;
+    void pasteMails();
+    return true;
+  }
+
   async function removeUpload(id: string) {
     setUploads((u) => u.filter((x) => x.id !== id));
     touch();
@@ -344,7 +387,7 @@ export function Composer({
             📎 Anexar
             <input type="file" multiple onChange={addFiles} hidden />
           </label>
-          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
+          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}>
             {busy ? 'A enviar…' : '➤ Enviar'}
           </button>
           <button type="button" className="btn btn-back" onClick={() => void close()}>
@@ -411,6 +454,19 @@ export function Composer({
         {uploads.length === 0 && uploading === 0 && (
           <span className="muted small">ou arraste documentos para dentro da mensagem</span>
         )}
+        {copied && (
+          <button
+            type="button"
+            className="btn btn-attach"
+            disabled={pastingMails}
+            title="Junta como anexos os e-mails que copiou na lista"
+            onClick={() => void pasteMails()}
+          >
+            {pastingMails
+              ? 'A colar…'
+              : `📋 Colar ${copied.ids.length === 1 ? 'o e-mail copiado' : `os ${copied.ids.length} e-mails copiados`}`}
+          </button>
+        )}
         {uploading > 0 && <span className="muted small">A carregar {uploading} ficheiro(s)…</span>}
         {uploads.map((u) => (
           <span key={u.id} className="att-chip">
@@ -434,6 +490,7 @@ export function Composer({
         onBusy={setPasting}
         onFiles={(files) => void attachFiles(files)}
         onInput={touch}
+        onPasteText={onPasteText}
       />
 
       <div className="composer-sig">
@@ -480,7 +537,7 @@ export function Composer({
 
 
       <div className="composer-actions">
-        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
+        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}>
           {busy ? 'A enviar…' : '➤ Enviar'}
         </button>
         <button type="button" className="btn btn-back" onClick={() => void close()}>

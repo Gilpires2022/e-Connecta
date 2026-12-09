@@ -60,9 +60,11 @@ export const BodyEditor = forwardRef<
     initialHtml?: string;
     /** Chamado sempre que o texto muda. */
     onInput?: () => void;
+    /** Texto colado: devolve true se já foi tratado (ex.: e-mails copiados na lista). */
+    onPasteText?: (text: string) => boolean;
   }
 >(
-  function BodyEditor({ onError, onBusy, onFiles, initialHtml, onInput }, ref) {
+  function BodyEditor({ onError, onBusy, onFiles, initialHtml, onInput, onPasteText }, ref) {
     const el = useRef<HTMLDivElement>(null);
 
     // Mostra o texto do rascunho uma única vez, ao abrir.
@@ -162,6 +164,7 @@ export const BodyEditor = forwardRef<
       }
       // Só texto simples (sem formatação nem imagens de fora).
       const text = e.clipboardData.getData('text/plain');
+      if (text && onPasteText?.(text)) return;
       if (text) document.execCommand('insertText', false, text);
     }
 

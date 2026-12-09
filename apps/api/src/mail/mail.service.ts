@@ -521,6 +521,35 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   // ---------- Ficheiros carregados para anexar ----------
 
+  /**
+   * Várias mensagens como ficheiros .eml prontos a anexar (reencaminhar como anexos, copiar/colar).
+   * Devolve-as como "ficheiros carregados", tal como o botão Anexar.
+   */
+  async messagesAsUploads(userId: string, ids: unknown) {
+    const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 30) : [];
+    if (!list.length) throw new BadRequestException('Escolha pelo menos uma mensagem.');
+    await this.prisma.upload.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+    const out: { id: string; filename: string; size: number; contentType: string }[] = [];
+    const used = new Set<string>();
+    for (const id of list) {
+      const m = await this.own(userId, id);
+      const data = await this.withProvider(m.account, (p) => p.raw(m.providerId));
+      if (data.length > MAX_UPLOAD) {
+        throw new BadRequestException(`"${m.subject || 'sem assunto'}" tem mais de 20 MB e não pode ser anexada.`);
+      }
+      // Nome do ficheiro: o assunto, sem caracteres proibidos no Windows, sem repetir.
+      const baseName = (m.subject || 'mensagem').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().slice(0, 100) || 'mensagem';
+      let name = `${baseName}.eml`;
+      for (let n = 2; used.has(name.toLowerCase()); n++) name = `${baseName} (${n}).eml`;
+      used.add(name.toLowerCase());
+      const u = await this.prisma.upload.create({
+        data: { userId, filename: name, contentType: 'message/rfc822', size: data.length, data: new Uint8Array(data) },
+      });
+      out.push({ id: u.id, filename: u.filename, size: u.size, contentType: u.contentType });
+    }
+    return { uploads: out };
+  }
+
   async upload(userId: string, file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Escolha um ficheiro.');
     if (file.size > MAX_UPLOAD) throw new BadRequestException('Cada ficheiro pode ter no máximo 20 MB.');

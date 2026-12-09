@@ -204,6 +204,14 @@ export class GraphProvider implements MailProvider {
     return created.id;
   }
 
+  async raw(id: string): Promise<Buffer> {
+    const res = await fetch(`${API}/messages/${id}/$value`, {
+      headers: { authorization: `Bearer ${await this.token()}` },
+    });
+    if (!res.ok) throw new Error(`Microsoft: erro ${res.status}`);
+    return Buffer.from(await res.arrayBuffer());
+  }
+
   async deleteDraft(id: string) {
     // Só apaga rascunhos (nunca uma mensagem recebida ou enviada).
     const m = await this.call<{ isDraft?: boolean }>(`/messages/${id}?$select=isDraft`);

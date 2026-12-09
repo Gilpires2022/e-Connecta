@@ -239,6 +239,12 @@ Content-Type: message/rfc822
     return data.message?.id ?? '';
   }
 
+  async raw(id: string): Promise<Buffer> {
+    const m = await this.call<{ raw?: string }>(`/messages/${id}?format=raw`);
+    if (!m.raw) throw new Error('Gmail: mensagem sem conteúdo.');
+    return decode(m.raw);
+  }
+
   /** Procura o rascunho pela mensagem e apaga-o. */
   async deleteDraft(messageId: string) {
     let pageToken = '';

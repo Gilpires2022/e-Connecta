@@ -243,6 +243,15 @@ export class ImapProvider implements MailProvider {
     await this.moveTo(id, INBOX);
   }
 
+  async raw(providerId: string): Promise<Buffer> {
+    const { uid, path } = parseId(providerId);
+    const c = await this.open();
+    await c.mailboxOpen(path, { readOnly: true });
+    const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
+    if (!msg || !msg.source) throw new Error('A mensagem já não existe no servidor.');
+    return msg.source;
+  }
+
   /** Guarda em Rascunhos (marcada como rascunho e lida). */
   async saveDraft(mail: MailOptions): Promise<string> {
     const raw = await buildMime(mail, true);

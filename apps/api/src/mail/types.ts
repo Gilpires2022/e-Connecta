@@ -83,6 +83,8 @@ export interface MailProvider {
   saveDraft(mail: MailOptions, threadId: string | null): Promise<string>;
   /** Apaga um rascunho guardado antes pelo e-Connecta (substituído por uma versão mais recente). */
   deleteDraft(providerId: string): Promise<void>;
+  /** A mensagem completa, tal como está no servidor (ficheiro .eml). */
+  raw(providerId: string): Promise<Buffer>;
   /** Limite de tamanho da mensagem completa para este fornecedor (bytes). */
   readonly maxSendBytes: number;
   close?(): Promise<void>;

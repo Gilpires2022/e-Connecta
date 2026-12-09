@@ -222,6 +222,13 @@ export class MailController {
     return this.mail.composeOptions(req.user.id);
   }
 
+  /** Mensagens selecionadas na lista → ficheiros .eml para anexar. */
+  @Post('messages-as-attachments')
+  @HttpCode(200)
+  async messagesAsAttachments(@Req() req: AuthedRequest, @Body() body: { ids?: unknown }) {
+    return this.mail.messagesAsUploads(req.user.id, body?.ids);
+  }
+
   /** Guarda nos Rascunhos uma mensagem escrita e ainda não enviada. */
   @Post('drafts')
   @HttpCode(200)

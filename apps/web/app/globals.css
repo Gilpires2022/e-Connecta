@@ -1947,3 +1947,55 @@ button.att-chip {
   font-size: 13px;
   cursor: pointer;
 }
+
+/* Várias mensagens assinaladas na lista */
+.row-check {
+  display: flex;
+  align-items: center;
+  padding: 0 2px 0 8px;
+  cursor: pointer;
+}
+
+.row-check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+}
+
+.mail-row.checked {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.bulk-bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.bulk-bar .btn {
+  width: auto;
+  margin: 0;
+}
+
+.bulk-count {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.bulk-count input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}

@@ -9,6 +9,7 @@ import { ArchiveReader, EMPTY_FILTERS, Finder, type Found } from '../lib/finder'
 import { QuotaAlerts } from '../lib/quota';
 import { printMessage, wireLinks } from '../lib/message-tools';
 import { AttachmentViewer } from '../lib/attachment-viewer';
+import { copiedText, mailsAsUploads, MailUpload, setCopiedMails } from '../lib/copied-mails';
 
 interface Address {
   name?: string;
@@ -108,6 +109,13 @@ function Caixa() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  /** Mensagens assinaladas na lista (para reencaminhar como anexos ou copiar). */
+  const [checked, setChecked] = useState<Set<string>>(new Set());
+  const lastChecked = useRef<string | null>(null);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  /** Anexos já postos na mensagem nova (e-mails reencaminhados como anexos). */
+  const [composeUploads, setComposeUploads] = useState<MailUpload[] | undefined>(undefined);
+  const [composeKey, setComposeKey] = useState(0);
 
   const colors = useMemo(
     () => new Map(accounts.map((a, i) => [a.id, ACCOUNT_COLORS[i % ACCOUNT_COLORS.length]!])),
@@ -234,6 +242,85 @@ function Caixa() {
     }
   }
 
+  // Ao mudar de pasta, conta ou filtro, a seleção começa do zero.
+  useEffect(() => {
+    setChecked(new Set());
+    lastChecked.current = null;
+  }, [folder, account, filter]);
+
+  /** Assinala/desassinala uma mensagem; com Shift, todas as do intervalo. */
+  function toggleCheck(id: string, range: boolean) {
+    setChecked((prev) => {
+      const next = new Set(prev);
+      const from = lastChecked.current ? items.findIndex((i) => i.id === lastChecked.current) : -1;
+      const to = items.findIndex((i) => i.id === id);
+      if (range && from >= 0 && to >= 0) {
+        const [a, b] = from < to ? [from, to] : [to, from];
+        for (const it of items.slice(a, b + 1)) next.add(it.id);
+      } else if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+    lastChecked.current = id;
+  }
+
+  const checkedItems = items.filter((i) => checked.has(i.id));
+
+  function newMessage(uploads?: MailUpload[]) {
+    setComposeUploads(uploads);
+    setComposeKey((k) => k + 1);
+    setComposing(true);
+    setSelected(null);
+    setArchiveSel(null);
+    setFinder(null);
+  }
+
+  /** Abre uma mensagem nova com as mensagens assinaladas como anexos (.eml). */
+  async function forwardAsAttachments() {
+    if (!checkedItems.length) return;
+    setBulkBusy(true);
+    try {
+      const uploads = await mailsAsUploads(checkedItems.map((i) => i.id));
+      newMessage(uploads);
+      setChecked(new Set());
+    } catch (e) {
+      toast((e as Error).message, false);
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  /** Copia as mensagens assinaladas: depois cola-se numa mensagem nova (Ctrl+V) como anexos. */
+  function copyChecked() {
+    if (!checkedItems.length) return;
+    const text = copiedText(
+      checkedItems.map((m) => ({
+        subject: m.subject,
+        from: m.fromName || m.fromAddress || '',
+        date: new Date(m.receivedAt).toLocaleString('pt-PT'),
+      })),
+    );
+    setCopiedMails({ ids: checkedItems.map((i) => i.id), text });
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    const n = checkedItems.length;
+    toast(
+      `${n === 1 ? '1 e-mail copiado' : `${n} e-mails copiados`}. Numa mensagem nova (ou resposta), carregue em Ctrl+V ou no botão 📋 Colar.`,
+    );
+  }
+
+  // Ctrl+C na lista (fora das caixas de texto) copia as mensagens assinaladas.
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (!checked.size || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c') return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || window.getSelection()?.toString())) return;
+      e.preventDefault();
+      copyChecked();
+    }
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  });
+
   const totalUnread = accounts.reduce((n, a) => n + a.unread, 0);
   const broken = accounts.filter((a) => a.status === 'error');
 
@@ -248,11 +335,7 @@ function Caixa() {
         <button
           className="small-primary"
           style={{ width: '100%' }}
-          onClick={() => {
-            setComposing(true);
-            setSelected(null);
-            setArchiveSel(null);
-          }}
+          onClick={() => newMessage()}
         >
           ✎ Escrever
         </button>
@@ -364,6 +447,37 @@ function Caixa() {
             )}
           </div>
         ))}
+        {checked.size > 0 && (
+          <div className="bulk-bar">
+            <label className="bulk-count">
+              <input
+                type="checkbox"
+                checked={checked.size === items.length}
+                onChange={(e) => setChecked(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())}
+                aria-label="Assinalar todas"
+              />
+              {checked.size === 1 ? '1 selecionada' : `${checked.size} selecionadas`}
+            </label>
+            <button
+              className="btn btn-forward"
+              disabled={bulkBusy}
+              title="Abre uma mensagem nova com estes e-mails como anexos"
+              onClick={() => void forwardAsAttachments()}
+            >
+              {bulkBusy ? 'A preparar…' : '📎 Reencaminhar como anexos'}
+            </button>
+            <button
+              className="btn btn-archive"
+              title="Copiar (Ctrl+C); depois cole numa mensagem nova com Ctrl+V"
+              onClick={copyChecked}
+            >
+              ⧉ Copiar
+            </button>
+            <button className="btn btn-back" onClick={() => setChecked(new Set())}>
+              ✕ Limpar
+            </button>
+          </div>
+        )}
         {!loaded && <p className="muted pad">A carregar…</p>}
         {loaded && items.length === 0 && (
           <p className="muted pad">
@@ -376,13 +490,27 @@ function Caixa() {
           {items.map((m) => (
             <li
               key={m.id}
-              className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''}`}
-              onClick={() => {
+              className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''} ${checked.has(m.id) ? 'checked' : ''}`}
+              onClick={(e) => {
+                // Ctrl+clique ou Shift+clique: assinala várias, sem abrir.
+                if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                  e.preventDefault();
+                  toggleCheck(m.id, e.shiftKey);
+                  return;
+                }
                 setSelected(m.id);
                 setComposing(false);
               }}
             >
               <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
+              <label className="row-check" title="Selecionar" onClick={(e) => e.stopPropagation()}>
+                <input
+                  type="checkbox"
+                  checked={checked.has(m.id)}
+                  onChange={(e) => toggleCheck(m.id, (e.nativeEvent as MouseEvent).shiftKey)}
+                  aria-label={`Selecionar ${m.subject || 'mensagem'}`}
+                />
+              </label>
               <div className="mail-row-main">
                 <div className="mail-row-top">
                   <span className="from">
@@ -448,9 +576,12 @@ function Caixa() {
       <section className={`mail-reader ${selected || composing || archiveSel ? 'open' : ''}`}>
         {composing ? (
           <Composer
+            key={composeKey}
             mode="new"
+            initialUploads={composeUploads}
             onClose={(note) => {
               setComposing(false);
+              setComposeUploads(undefined);
               if (note) {
                 toast(note);
                 void load();
