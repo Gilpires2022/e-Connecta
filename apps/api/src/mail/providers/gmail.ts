@@ -205,6 +205,61 @@ export class GmailProvider implements MailProvider {
   /** O envio "multipart" do Gmail aceita mensagens até 35 MB. */
   readonly maxSendBytes = 30 * 1024 * 1024;
 
+  /** Guarda em Rascunhos (rascunho do Gmail). Devolve o id da mensagem, como em listFolder. */
+  async saveDraft(mail: MailOptions, threadId: string | null): Promise<string> {
+    const raw = await buildMime(mail, true);
+    const boundary = `connecta_${randomBytes(12).toString('hex')}`;
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}
+Content-Type: application/json; charset=UTF-8
+
+` +
+          JSON.stringify(threadId ? { message: { threadId } } : {}) +
+          `
+--${boundary}
+Content-Type: message/rfc822
+
+`,
+      ),
+      raw,
+      Buffer.from(`
+--${boundary}--`),
+    ]);
+    const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/drafts?uploadType=multipart', {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${await this.token()}`,
+        'content-type': `multipart/related; boundary=${boundary}`,
+      },
+      body,
+    });
+    const data = (await res.json().catch(() => ({}))) as { message?: { id?: string }; error?: { message?: string } };
+    if (!res.ok) throw new Error(`Gmail: ${data.error?.message ?? `erro ${res.status}`}`);
+    return data.message?.id ?? '';
+  }
+
+  /** Procura o rascunho pela mensagem e apaga-o. */
+  async deleteDraft(messageId: string) {
+    let pageToken = '';
+    for (let page = 0; page < 5; page++) {
+      const list = await this.call<{ drafts?: { id: string; message: { id: string } }[]; nextPageToken?: string }>(
+        `/drafts?maxResults=500${pageToken ? `&pageToken=${pageToken}` : ''}`,
+      );
+      const found = list.drafts?.find((d) => d.message.id === messageId);
+      if (found) {
+        const res = await fetch(`${API}/drafts/${found.id}`, {
+          method: 'DELETE',
+          headers: { authorization: `Bearer ${await this.token()}` },
+        });
+        if (!res.ok && res.status !== 404) throw new Error(`Gmail: erro ${res.status}`);
+        return;
+      }
+      if (!list.nextPageToken) return;
+      pageToken = list.nextPageToken;
+    }
+  }
+
   async send(mail: MailOptions, threadId: string | null) {
     const raw = await buildMime(mail, true);
     const boundary = `connecta_${randomBytes(12).toString('hex')}`;

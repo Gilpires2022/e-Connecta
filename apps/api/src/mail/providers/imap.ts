@@ -243,6 +243,25 @@ export class ImapProvider implements MailProvider {
     await this.moveTo(id, INBOX);
   }
 
+  /** Guarda em Rascunhos (marcada como rascunho e lida). */
+  async saveDraft(mail: MailOptions): Promise<string> {
+    const raw = await buildMime(mail, true);
+    const box = await this.special(SPECIAL.drafts.use, SPECIAL.drafts.names);
+    const c = await this.open();
+    const r = await c.append(box, raw, ['\\Draft', '\\Seen']);
+    return r && r.uid && r.uidValidity ? `${box}:${r.uidValidity}:${r.uid}` : '';
+  }
+
+  /** Apaga a versão anterior do rascunho (só rascunhos: confirma a marca \\Draft). */
+  async deleteDraft(providerId: string) {
+    const { uid, path } = parseId(providerId);
+    const c = await this.open();
+    await c.mailboxOpen(path);
+    const msg = await c.fetchOne(String(uid), { flags: true }, { uid: true });
+    if (!msg || !msg.flags?.has('\\Draft')) return;
+    await c.messageDelete(String(uid), { uid: true });
+  }
+
   /** Limite típico dos alojamentos cPanel. */
   readonly maxSendBytes = 25 * 1024 * 1024;
 

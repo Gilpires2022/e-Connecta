@@ -81,6 +81,16 @@ const MIME: Record<Kind, string> = {
   none: 'application/octet-stream',
 };
 
+/** Documentos que o e-Connecta pode abrir no programa do computador (igual à lista do servidor). */
+const LOCAL_OPEN = /\.(docx?|dotx|rtf|odt|xlsx?|xltx|csv|ods|pptx?|ppsx|odp|pdf|txt|docm|xlsm|pptm)$/i;
+
+function programName(filename: string): string {
+  if (/\.(docx?|dotx|rtf|odt|docm)$/i.test(filename)) return 'Word';
+  if (/\.(xlsx?|xltx|csv|ods|xlsm)$/i.test(filename)) return 'Excel';
+  if (/\.(pptx?|ppsx|odp|pptm)$/i.test(filename)) return 'PowerPoint';
+  return 'programa do computador';
+}
+
 export function AttachmentViewer({
   url,
   attachment,
@@ -133,6 +143,24 @@ export function AttachmentViewer({
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
 
+  const [opening, setOpening] = useState(false);
+  const canOpen = LOCAL_OPEN.test(attachment.filename);
+  const program = programName(attachment.filename);
+
+  async function openInProgram() {
+    setOpening(true);
+    try {
+      const res = await fetch(`${url}/open`, { method: 'POST', credentials: 'same-origin' });
+      const data = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) throw new Error(data.message ?? 'Não foi possível abrir o anexo.');
+      toast(`A abrir ${attachment.filename} no ${program}…`);
+    } catch (e) {
+      toast((e as Error).message, false);
+    } finally {
+      setOpening(false);
+    }
+  }
+
   async function save() {
     setSaving(true);
     try {
@@ -150,6 +178,11 @@ export function AttachmentViewer({
       <div className="viewer-bar" onClick={(e) => e.stopPropagation()}>
         <span className="viewer-name">📎 {attachment.filename}</span>
         <div style={{ display: 'flex', gap: 8 }}>
+          {canOpen && (
+            <button className="btn btn-forward" disabled={opening} onClick={() => void openInProgram()}>
+              {opening ? 'A abrir…' : `📄 Abrir no ${program}`}
+            </button>
+          )}
           <button className="btn btn-archive" disabled={saving || (!blob && !error)} onClick={() => void save()}>
             {saving ? 'A guardar…' : '💾 Guardar como…'}
           </button>
@@ -173,14 +206,30 @@ export function AttachmentViewer({
           <video controls src={view} style={{ maxWidth: '100%', maxHeight: '100%', margin: 'auto', display: 'block' }} />
         ) : (
           <div className="att-view-msg">
-            <p>
-              Este tipo de ficheiro (por exemplo Word ou Excel) não pode ser mostrado aqui.
-              <br />
-              Carregue em <strong>Guardar como…</strong> e depois abra-o no programa próprio.
-            </p>
-            <button className="btn btn-archive" disabled={saving || !blob} onClick={() => void save()}>
-              💾 Guardar como…
-            </button>
+            {canOpen ? (
+              <p>
+                Este ficheiro não pode ser mostrado dentro do e-Connecta.
+                <br />
+                Carregue em <strong>Abrir no {program}</strong> para o ver, ou em <strong>Guardar como…</strong> para o
+                guardar numa pasta.
+              </p>
+            ) : (
+              <p>
+                Este tipo de ficheiro não pode ser mostrado aqui.
+                <br />
+                Carregue em <strong>Guardar como…</strong> para o guardar numa pasta.
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
+              {canOpen && (
+                <button className="btn btn-forward" disabled={opening} onClick={() => void openInProgram()}>
+                  {opening ? 'A abrir…' : `📄 Abrir no ${program}`}
+                </button>
+              )}
+              <button className="btn btn-archive" disabled={saving || !blob} onClick={() => void save()}>
+                💾 Guardar como…
+              </button>
+            </div>
           </div>
         )}
       </div>

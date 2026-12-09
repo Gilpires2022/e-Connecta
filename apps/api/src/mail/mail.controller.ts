@@ -23,6 +23,7 @@ import type { PublicUser } from '../auth/auth.service';
 import { ArchiveService } from './archive.service';
 import { FinderService } from './finder.service';
 import { MailService } from './mail.service';
+import { openLocally } from './open-local';
 import { QuotaService } from './quota.service';
 import { SignaturesService } from './signatures.service';
 
@@ -143,6 +144,16 @@ export class MailSearchController {
     sendDownload(res, z.name, 'application/zip', z.data);
   }
 
+  /** Abre o anexo no Word/Excel/… deste computador. */
+  @Post('archive/messages/:id/attachments/:attId/open')
+  @HttpCode(200)
+  async openAttachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string) {
+    await this.archive.check(req.user.id);
+    const a = await this.archive.attachment(id, attId);
+    await openLocally(a.filename, a.data);
+    return { ok: true };
+  }
+
   @Get('archive/messages/:id/attachments/:attId')
   async attachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string, @Res() res: Response) {
     await this.archive.check(req.user.id);
@@ -211,6 +222,13 @@ export class MailController {
     return this.mail.composeOptions(req.user.id);
   }
 
+  /** Guarda nos Rascunhos uma mensagem escrita e ainda não enviada. */
+  @Post('drafts')
+  @HttpCode(200)
+  async saveDraft(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
+    return this.mail.saveDraft(req.user.id, body ?? {});
+  }
+
   @Post('send')
   @HttpCode(200)
   async send(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
@@ -252,6 +270,15 @@ export class MailController {
     );
     res.setHeader('x-content-type-options', 'nosniff');
     res.send(data);
+  }
+
+  /** Abre o anexo no Word/Excel/… deste computador. */
+  @Post('messages/:id/attachments/:attId/open')
+  @HttpCode(200)
+  async openAttachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string) {
+    const a = await this.mail.attachment(req.user.id, id, attId);
+    await openLocally(a.filename, a.data);
+    return { ok: true };
   }
 
   @Get('messages/:id/attachments/:attId')

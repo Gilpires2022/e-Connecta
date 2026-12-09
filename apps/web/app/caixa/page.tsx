@@ -449,7 +449,13 @@ function Caixa() {
         {composing ? (
           <Composer
             mode="new"
-            onClose={() => setComposing(false)}
+            onClose={(note) => {
+              setComposing(false);
+              if (note) {
+                toast(note);
+                void load();
+              }
+            }}
             onSent={(msg) => {
               setComposing(false);
               toast(msg);
@@ -697,7 +703,16 @@ function Reader({
         <Composer
           mode="new"
           prefill={draft}
-          onClose={() => setDraft(null)}
+          onClose={(note, saved) => {
+            setDraft(null);
+            if (note) toast(note);
+            // A versão nova ficou nos Rascunhos: a antiga sai.
+            if (saved) {
+              void api(`/mail/messages/${id}/trash`, {})
+                .catch(() => undefined)
+                .then(() => onChange(null));
+            }
+          }}
           onSent={(msg) => {
             setDraft(null);
             // O rascunho já foi enviado: tira-o da pasta Rascunhos.
@@ -712,7 +727,10 @@ function Reader({
           key={replying}
           mode={replying}
           original={m}
-          onClose={() => setReplying(null)}
+          onClose={(note) => {
+            setReplying(null);
+            if (note) toast(note);
+          }}
           onSent={(msg) => {
             setReplying(null);
             toast(msg);

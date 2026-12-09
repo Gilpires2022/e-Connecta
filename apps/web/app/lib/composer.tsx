@@ -94,7 +94,8 @@ export function Composer({
   mode: ComposeMode;
   original?: OriginalMessage;
   prefill?: ComposePrefill;
-  onClose: () => void;
+  /** note: aviso a mostrar (ex.: "Guardada nos Rascunhos"). saved: ficou guardada nos Rascunhos. */
+  onClose: (note?: string, saved?: boolean) => void;
   onSent: (msg: string) => void;
 }) {
   const [accounts, setAccounts] = useState<AccountOpt[]>([]);
@@ -135,6 +136,98 @@ export function Composer({
   const [keepAtts, setKeepAtts] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // ---------- Rascunho automático ----------
+  /** Há alterações ainda não guardadas nos Rascunhos. */
+  const dirty = useRef(false);
+  /** Rascunho guardado antes (substituído pela versão seguinte, apagado ao enviar). */
+  const savedDraft = useRef<{ accountId: string; providerId: string } | null>(null);
+  const saving = useRef<Promise<boolean> | null>(null);
+  const [draftNote, setDraftNote] = useState('');
+  const touch = () => {
+    dirty.current = true;
+  };
+
+  function hasContent() {
+    return Boolean(to.trim() || cc.trim() || bcc.trim() || subject.trim() || uploads.length || !editor.current?.isEmpty());
+  }
+
+  function draftBody() {
+    return {
+      accountId,
+      to,
+      cc,
+      bcc,
+      subject,
+      html: editor.current?.getHtml() ?? '',
+      signatureId: signatureId || null,
+      signatureText: sig && signatureText !== sig.text ? signatureText : undefined,
+      uploadIds: uploads.map((u) => u.id),
+      includeAttachments: keepAtts,
+      kind: mode,
+      originalId: original?.id,
+      replace: savedDraft.current,
+    };
+  }
+
+  /** Guarda nos Rascunhos (só se houver alterações). Devolve true se ficou guardada. */
+  async function saveDraft(): Promise<boolean> {
+    if (saving.current) await saving.current;
+    if (!dirty.current || !accountId || !hasContent()) return false;
+    dirty.current = false;
+    const job = api<{ accountId: string; providerId: string }>('/mail/drafts', draftBody())
+      .then((r) => {
+        if (r.providerId) savedDraft.current = r;
+        setDraftNote(`Guardada nos Rascunhos às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`);
+        return true;
+      })
+      .catch(() => {
+        dirty.current = true; // tenta de novo mais tarde
+        setDraftNote('Não foi possível guardar nos Rascunhos (vou tentar de novo).');
+        return false;
+      })
+      .finally(() => {
+        saving.current = null;
+      });
+    saving.current = job;
+    return job;
+  }
+
+  // Guarda sozinho de minuto a minuto enquanto escreve.
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!busy) void saveDraft();
+    }, 60_000);
+    return () => clearInterval(t);
+  });
+
+  // Se fechar o separador ou o navegador a meio, guarda o que estiver escrito.
+  useEffect(() => {
+    const leave = () => {
+      if (!dirty.current || !accountId || !hasContent()) return;
+      try {
+        void fetch('/api/mail/drafts', {
+          method: 'POST',
+          keepalive: true,
+          credentials: 'same-origin',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(draftBody()),
+        });
+        dirty.current = false;
+      } catch {
+        // sem nada a fazer
+      }
+    };
+    window.addEventListener('pagehide', leave);
+    return () => window.removeEventListener('pagehide', leave);
+  });
+
+  /** Fechar: guarda primeiro nos Rascunhos o que foi escrito e não enviado. */
+  async function close() {
+    const now = await saveDraft();
+    const saved = now || Boolean(savedDraft.current);
+    onClose(saved ? 'A mensagem não enviada ficou guardada nos Rascunhos.' : undefined, saved);
+  }
 
   useEffect(() => {
     api<{ accounts: AccountOpt[]; signatures: Signature[] }>('/mail/compose-options')
@@ -190,6 +283,7 @@ export function Composer({
         const data = await res.json();
         if (!res.ok) throw new Error(data?.message ?? 'Falhou o envio do ficheiro.');
         setUploads((u) => [...u, data as Uploaded]);
+        touch();
       } catch (err) {
         setError((err as Error).message);
       } finally {
@@ -200,6 +294,7 @@ export function Composer({
 
   async function removeUpload(id: string) {
     setUploads((u) => u.filter((x) => x.id !== id));
+    touch();
     await api(`/mail/uploads/${id}`, undefined, 'DELETE').catch(() => undefined);
   }
 
@@ -207,8 +302,10 @@ export function Composer({
     e.preventDefault();
     setBusy(true);
     setError(null);
+    if (saving.current) await saving.current;
     const sig = signatures.find((s) => s.id === signatureId);
     const body = {
+      discardDraft: savedDraft.current,
       accountId,
       to,
       cc,
@@ -225,6 +322,8 @@ export function Composer({
       if (mode === 'new') await api('/mail/send', body);
       else if (mode === 'forward') await api(`/mail/messages/${original!.id}/forward`, body);
       else await api(`/mail/messages/${original!.id}/reply`, body);
+      dirty.current = false;
+      savedDraft.current = null;
       const from = accounts.find((a) => a.id === accountId)?.address ?? '';
       onSent(`Mensagem enviada a partir de ${from}.`);
     } catch (err) {
@@ -248,7 +347,7 @@ export function Composer({
           <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
             {busy ? 'A enviar…' : '➤ Enviar'}
           </button>
-          <button type="button" className="btn btn-back" onClick={onClose}>
+          <button type="button" className="btn btn-back" onClick={() => void close()}>
             ✕ Fechar
           </button>
         </div>
@@ -257,7 +356,10 @@ export function Composer({
 
       <div className="composer-grid">
         <label htmlFor="c-from">De</label>
-        <select id="c-from" value={accountId} onChange={(e) => chooseAccount(e.target.value)}>
+        <select id="c-from" value={accountId} onChange={(e) => {
+            touch();
+            chooseAccount(e.target.value);
+          }}>
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {ACCOUNT_LABEL[a.address] ? `${ACCOUNT_LABEL[a.address]} — ${a.address}` : a.address}
@@ -266,11 +368,17 @@ export function Composer({
         </select>
 
         <label htmlFor="c-to">Para</label>
-        <input id="c-to" value={to} onChange={(e) => setTo(e.target.value)} placeholder="email@exemplo.pt, outro@exemplo.pt" />
+        <input id="c-to" value={to} onChange={(e) => {
+            touch();
+            setTo(e.target.value);
+          }} placeholder="email@exemplo.pt, outro@exemplo.pt" />
 
         <label htmlFor="c-cc">Cc</label>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input id="c-cc" value={cc} onChange={(e) => setCc(e.target.value)} placeholder="(opcional)" />
+          <input id="c-cc" value={cc} onChange={(e) => {
+            touch();
+            setCc(e.target.value);
+          }} placeholder="(opcional)" />
           {!showBcc && (
             <button type="button" className="btn btn-back" onClick={() => setShowBcc(true)}>
               Bcc
@@ -281,12 +389,18 @@ export function Composer({
         {showBcc && (
           <>
             <label htmlFor="c-bcc">Bcc</label>
-            <input id="c-bcc" value={bcc} onChange={(e) => setBcc(e.target.value)} placeholder="Cópia oculta" />
+            <input id="c-bcc" value={bcc} onChange={(e) => {
+            touch();
+            setBcc(e.target.value);
+          }} placeholder="Cópia oculta" />
           </>
         )}
 
         <label htmlFor="c-subject">Assunto</label>
-        <input id="c-subject" value={subject} onChange={(e) => setSubject(e.target.value)} required />
+        <input id="c-subject" value={subject} onChange={(e) => {
+            touch();
+            setSubject(e.target.value);
+          }} required />
       </div>
 
       <div className="composer-atts">
@@ -319,6 +433,7 @@ export function Composer({
         onError={(m) => setError(m)}
         onBusy={setPasting}
         onFiles={(files) => void attachFiles(files)}
+        onInput={touch}
       />
 
       <div className="composer-sig">
@@ -340,7 +455,14 @@ export function Composer({
         </div>
         {sig &&
           (editSig ? (
-            <textarea rows={7} value={signatureText} onChange={(e) => setSignatureText(e.target.value)} />
+            <textarea
+              rows={7}
+              value={signatureText}
+              onChange={(e) => {
+                touch();
+                setSignatureText(e.target.value);
+              }}
+            />
           ) : (
             <div className="sig-preview">
               <div style={{ whiteSpace: 'pre-wrap' }}>{signatureText}</div>
@@ -361,9 +483,10 @@ export function Composer({
         <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || !accountId}>
           {busy ? 'A enviar…' : '➤ Enviar'}
         </button>
-        <button type="button" className="btn btn-back" onClick={onClose}>
+        <button type="button" className="btn btn-back" onClick={() => void close()}>
           Cancelar
         </button>
+        {draftNote && <span className="muted small">{draftNote}</span>}
       </div>
     </form>
   );

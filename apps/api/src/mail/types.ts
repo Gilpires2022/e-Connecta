@@ -79,6 +79,10 @@ export interface MailProvider {
   restore(providerId: string, from: Folder): Promise<void>;
   /** Envia uma mensagem completa (texto, HTML, logótipos da assinatura e anexos). */
   send(mail: MailOptions, threadId: string | null): Promise<void>;
+  /** Guarda a mensagem na pasta Rascunhos; devolve o identificador do rascunho (como em listFolder). */
+  saveDraft(mail: MailOptions, threadId: string | null): Promise<string>;
+  /** Apaga um rascunho guardado antes pelo e-Connecta (substituído por uma versão mais recente). */
+  deleteDraft(providerId: string): Promise<void>;
   /** Limite de tamanho da mensagem completa para este fornecedor (bytes). */
   readonly maxSendBytes: number;
   close?(): Promise<void>;

@@ -62,6 +62,18 @@ export interface ListItem {
   toFirst: string | null;
 }
 
+interface DeliverExtra {
+  to: Address[];
+  cc: Address[];
+  subject: string;
+  quoteHtml?: string;
+  quoteText?: string;
+  inReplyTo?: string;
+  references?: string;
+  threadId?: string | null;
+  forwarded?: AttachmentData[];
+}
+
 @Injectable()
 export class MailService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Mail');
@@ -549,7 +561,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     return { accounts, signatures };
   }
 
-  private parseList(v: unknown): Address[] {
+  /** lenient: nos rascunhos, endereços ainda incompletos são ignorados em vez de dar erro. */
+  private parseList(v: unknown, lenient = false): Address[] {
     if (typeof v !== 'string') return [];
     const out: Address[] = [];
     for (const raw of v.split(/[,;\n]/)) {
@@ -558,6 +571,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       const m = s.match(/<([^>]+)>/);
       const address = (m ? m[1]! : s).trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
+        if (lenient) continue;
         throw new BadRequestException(`Endereço inválido: ${s}`);
       }
       out.push({ address });
@@ -569,21 +583,42 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
    * Monta e envia uma mensagem: texto + assinatura escolhida (com logótipos) + citação + anexos.
    * Usado por "Escrever", "Responder", "Responder a todos" e "Reencaminhar".
    */
-  private async deliver(
+  private async deliver(userId: string, account: EmailAccount, input: Record<string, unknown>, extra: DeliverExtra) {
+    const { mail, attachments, used } = await this.buildMail(userId, account, input, extra, false);
+    await this.withProvider(account, async (p) => {
+      const total = attachments.reduce((n, a) => n + ((a.content as Buffer | undefined)?.length ?? 0), 0);
+      if (total * 1.37 > p.maxSendBytes) {
+        throw new BadRequestException(
+          `Os anexos são grandes demais para ${account.address} (máximo ~${Math.floor(p.maxSendBytes / 1.37 / 1024 / 1024)} MB).`,
+        );
+      }
+      await p.send(mail, extra.threadId ?? null);
+    });
+    if (used.length) await this.prisma.upload.deleteMany({ where: { id: { in: used } } });
+    // Já foi enviada: o rascunho guardado automaticamente deixa de ser preciso.
+    await this.discardDraft(userId, input.discardDraft);
+  }
+
+  private async discardDraft(userId: string, ref: unknown) {
+    const d = ref as { accountId?: unknown; providerId?: unknown } | undefined;
+    if (!d || typeof d.providerId !== 'string' || !d.providerId) return;
+    const acc = await this.ownAccount(userId, d.accountId).catch(() => null);
+    if (!acc) return;
+    await this.withProvider(acc, (p) => p.deleteDraft(d.providerId as string)).catch((e) =>
+      this.log.warn(`Rascunho não apagado: ${(e as Error).message}`),
+    );
+    await this.prisma.emailMessage
+      .deleteMany({ where: { accountId: acc.id, providerId: d.providerId } })
+      .catch(() => undefined);
+  }
+
+  /** Monta a mensagem completa (para enviar ou para guardar como rascunho). */
+  private async buildMail(
     userId: string,
     account: EmailAccount,
     input: Record<string, unknown>,
-    extra: {
-      to: Address[];
-      cc: Address[];
-      subject: string;
-      quoteHtml?: string;
-      quoteText?: string;
-      inReplyTo?: string;
-      references?: string;
-      threadId?: string | null;
-      forwarded?: AttachmentData[];
-    },
+    extra: DeliverExtra,
+    draft: boolean,
   ) {
     // O editor envia HTML (com imagens coladas); versões antigas enviavam só texto.
     const composed = typeof input.html === 'string' && input.html.trim() ? cleanComposeHtml(input.html) : null;
@@ -592,12 +627,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       : typeof input.text === 'string'
         ? input.text.replace(/\r\n/g, '\n')
         : '';
-    const bcc = this.parseList(input.bcc);
-    if (!extra.to.length && !extra.cc.length && !bcc.length) {
-      throw new BadRequestException('Indique pelo menos um destinatário.');
+    const bcc = this.parseList(input.bcc, draft);
+    if (!draft) {
+      if (!extra.to.length && !extra.cc.length && !bcc.length) {
+        throw new BadRequestException('Indique pelo menos um destinatário.');
+      }
+      if (!extra.subject.trim()) throw new BadRequestException('Escreva um assunto.');
+      if (!text.trim() && !composed?.uploadIds.length && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
     }
-    if (!extra.subject.trim()) throw new BadRequestException('Escreva um assunto.');
-    if (!text.trim() && !composed?.uploadIds.length && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
 
     const sig = await this.signatures.forSending(userId, input.signatureId, input.signatureText);
     const uploadIds = Array.isArray(input.uploadIds)
@@ -652,17 +689,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       inReplyTo: extra.inReplyTo,
       references: extra.references,
     };
-    await this.withProvider(account, async (p) => {
-      const total = attachments.reduce((n, a) => n + ((a.content as Buffer | undefined)?.length ?? 0), 0);
-      if (total * 1.37 > p.maxSendBytes) {
-        throw new BadRequestException(
-          `Os anexos são grandes demais para ${account.address} (máximo ~${Math.floor(p.maxSendBytes / 1.37 / 1024 / 1024)} MB).`,
-        );
-      }
-      await p.send(mail, extra.threadId ?? null);
-    });
     const used = [...uploads, ...pasted].map((u) => u.id);
-    if (used.length) await this.prisma.upload.deleteMany({ where: { id: { in: used } } });
+    return { mail, attachments, used };
   }
 
   private async ownAccount(userId: string, accountId: unknown): Promise<EmailAccount> {
@@ -712,6 +740,56 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       cc: this.parseList(input.cc),
       subject: typeof input.subject === 'string' ? input.subject : '',
     });
+  }
+
+  /**
+   * Guarda uma mensagem escrita e ainda não enviada na pasta Rascunhos da conta.
+   * input.kind: 'new' | 'reply' | 'all' | 'forward'; input.originalId: a mensagem respondida/reencaminhada;
+   * input.replace: { accountId, providerId } do rascunho guardado antes (é substituído pelo novo).
+   */
+  async saveDraft(userId: string, input: Record<string, unknown>) {
+    const account = await this.ownAccount(userId, input.accountId);
+    const kind = input.kind === 'reply' || input.kind === 'all' || input.kind === 'forward' ? input.kind : 'new';
+    let extra: DeliverExtra = {
+      to: this.parseList(input.to, true),
+      cc: this.parseList(input.cc, true),
+      subject: typeof input.subject === 'string' ? input.subject : '',
+    };
+    if (kind !== 'new' && typeof input.originalId === 'string') {
+      const m0 = await this.own(userId, input.originalId);
+      const m = m0.bodyFetchedAt ? m0 : await this.loadBody(m0.account, m0);
+      if (kind === 'forward') {
+        const q = this.quote(m, 'forward');
+        const atts = input.includeAttachments !== false ? ((m.attachments as unknown as AttachmentInfo[]) ?? []) : [];
+        const forwarded = atts.length
+          ? await this.withProvider(m0.account, async (p) => {
+              const out: AttachmentData[] = [];
+              for (const a of atts) out.push(await p.downloadAttachment(m.providerId, a.id));
+              return out;
+            })
+          : [];
+        extra = { ...extra, quoteHtml: q.html, quoteText: q.text, forwarded };
+      } else {
+        const q = this.quote(m, 'reply');
+        extra = {
+          ...extra,
+          quoteHtml: q.html,
+          quoteText: q.text,
+          inReplyTo: m.messageIdHeader ?? undefined,
+          references: [m.references, m.messageIdHeader].filter(Boolean).join(' ') || undefined,
+          threadId: account.id === m0.accountId ? m.threadId : null,
+        };
+      }
+    }
+    const { mail } = await this.buildMail(userId, account, input, extra, true);
+    const providerId = await this.withProvider(account, (p) => p.saveDraft(mail, extra.threadId ?? null));
+
+    // Apaga a versão anterior deste mesmo rascunho (guardada há pouco pelo e-Connecta).
+    const old = input.replace as { providerId?: unknown } | undefined;
+    if (old?.providerId !== providerId) await this.discardDraft(userId, old);
+    // Atualiza a pasta Rascunhos no e-Connecta.
+    void this.syncAccount(account);
+    return { accountId: account.id, providerId };
   }
 
   async reply(userId: string, id: string, input: Record<string, unknown>) {

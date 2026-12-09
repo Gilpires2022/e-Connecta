@@ -513,7 +513,10 @@ export function ArchiveReader({
         <Composer
           mode="new"
           prefill={writing}
-          onClose={() => setWriting(null)}
+          onClose={(note) => {
+            setWriting(null);
+            if (note) toast(note);
+          }}
           onSent={(msg) => {
             setWriting(null);
             toast(msg);

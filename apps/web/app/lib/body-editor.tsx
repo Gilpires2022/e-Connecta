@@ -58,9 +58,11 @@ export const BodyEditor = forwardRef<
     onFiles?: (files: File[]) => void;
     /** Texto já escrito (ex.: rascunho). */
     initialHtml?: string;
+    /** Chamado sempre que o texto muda. */
+    onInput?: () => void;
   }
 >(
-  function BodyEditor({ onError, onBusy, onFiles, initialHtml }, ref) {
+  function BodyEditor({ onError, onBusy, onFiles, initialHtml, onInput }, ref) {
     const el = useRef<HTMLDivElement>(null);
 
     // Mostra o texto do rascunho uma única vez, ao abrir.
@@ -272,6 +274,7 @@ export const BodyEditor = forwardRef<
           onDrop={onDrop}
           onDragOver={(e) => e.preventDefault()}
           onContextMenu={onContextMenu}
+          onInput={() => onInput?.()}
         />
         {menu && (
           <div

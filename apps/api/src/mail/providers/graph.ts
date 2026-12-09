@@ -188,6 +188,30 @@ export class GraphProvider implements MailProvider {
    * para a própria conta — por isso não é usado.)
    */
   async send(mail: MailOptions) {
+    const message = this.toMessage(mail);
+    if (!message.toRecipients.length && !message.ccRecipients.length && !message.bccRecipients.length) {
+      throw new Error('Microsoft: a mensagem não tem destinatários.');
+    }
+    await this.call('/sendMail', { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
+  }
+
+  /** Criar uma mensagem sem a enviar deixa-a na pasta Rascunhos. */
+  async saveDraft(mail: MailOptions): Promise<string> {
+    const created = await this.call<{ id: string }>('/messages', {
+      method: 'POST',
+      body: JSON.stringify(this.toMessage(mail)),
+    });
+    return created.id;
+  }
+
+  async deleteDraft(id: string) {
+    // Só apaga rascunhos (nunca uma mensagem recebida ou enviada).
+    const m = await this.call<{ isDraft?: boolean }>(`/messages/${id}?$select=isDraft`);
+    if (!m.isDraft) return;
+    await this.call(`/messages/${id}`, { method: 'DELETE' });
+  }
+
+  private toMessage(mail: MailOptions) {
     // O e-Connecta passa sempre listas de { address, name } (ver MailService.deliver).
     const list = (v: MailOptions['to']): Address[] =>
       ((Array.isArray(v) ? v.flat() : v ? [v] : []) as (string | { address: string; name?: string })[]).map((a) =>
@@ -219,9 +243,6 @@ export class GraphProvider implements MailProvider {
       bccRecipients: rcpt(mail.bcc),
       ...(attachments.length ? { attachments } : {}),
     };
-    if (!message.toRecipients.length && !message.ccRecipients.length && !message.bccRecipients.length) {
-      throw new Error('Microsoft: a mensagem não tem destinatários.');
-    }
-    await this.call('/sendMail', { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
+    return message;
   }
 }
