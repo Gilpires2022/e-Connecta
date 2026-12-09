@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from './api';
 import { Attachment, Composer, ComposePrefill, fmtSize } from './composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from './image-viewer';
+import { printMessage, wireLinks } from './message-tools';
 
 /**
  * "Procurar mensagem": uma só pesquisa nas pastas do e-Connecta e no arquivo do OneDrive (.eml).
@@ -436,6 +437,8 @@ export function ArchiveReader({
     const resize = () => {
       if (fr && doc?.body) fr.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
     };
+    // Links clicáveis, sempre num separador novo.
+    wireLinks(doc);
     resize();
     doc?.querySelectorAll('img').forEach((img) => img.addEventListener('load', resize));
   }
@@ -479,6 +482,25 @@ export function ArchiveReader({
         <a className="btn btn-forward" href={`${base}/eml`} download title="Descarrega a mensagem (abre no Outlook)">
           ⬇ Descarregar mensagem
         </a>
+        <button
+          className="btn btn-print"
+          title="Imprimir só esta mensagem (cabeçalhos e texto)"
+          onClick={() =>
+            printMessage(
+              {
+                subject: m.subject,
+                from: m.fromName ? `${m.fromName} <${m.fromAddress}>` : (m.fromAddress ?? ''),
+                to: m.to.map(fmtAddr).join(', ') || '—',
+                cc: m.cc.map(fmtAddr).join(', '),
+                date: new Date(m.receivedAt).toLocaleString('pt-PT'),
+                attachments: m.attachments.map((a) => a.filename),
+              },
+              frame.current,
+            )
+          }
+        >
+          🖨 Imprimir
+        </button>
       </div>
       <div className="archive-note small">
         🗂 Guardada no arquivo do OneDrive, em <strong>{m.kind === 'enviados' ? 'Enviados para' : 'Recebidos de'}</strong>

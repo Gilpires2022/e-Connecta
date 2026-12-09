@@ -1,6 +1,15 @@
 'use client';
 
-import { ClipboardEvent, DragEvent, forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import {
+  ClipboardEvent,
+  DragEvent,
+  forwardRef,
+  MouseEvent as ReactMouseEvent,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
 import { FormatToolbar } from './format-toolbar';
 
 export interface BodyEditorHandle {
@@ -22,6 +31,19 @@ async function uploadImage(file: File): Promise<string> {
   const data = await res.json();
   if (!res.ok) throw new Error(data?.message ?? 'Não foi possível carregar a imagem.');
   return data.id as string;
+}
+
+/** Imagem do editor → PNG (o único formato de imagem que a área de transferência aceita). */
+async function imageAsPng(img: HTMLImageElement): Promise<Blob> {
+  const res = await fetch(img.src, { credentials: 'same-origin' });
+  const blob = await res.blob();
+  if (blob.type === 'image/png') return blob;
+  const bmp = await createImageBitmap(blob);
+  const c = document.createElement('canvas');
+  c.width = bmp.width;
+  c.height = bmp.height;
+  c.getContext('2d')!.drawImage(bmp, 0, 0);
+  return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('png'))), 'image/png'));
 }
 
 /**
@@ -47,6 +69,25 @@ export const BodyEditor = forwardRef<
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
     const [busy, setBusy] = useState(0);
+    /** Menu do botão direito sobre uma imagem: Cortar / Copiar / Colar / Apagar. */
+    const [menu, setMenu] = useState<{ x: number; y: number; img: HTMLImageElement } | null>(null);
+
+    // Fecha o menu ao clicar fora, ao carregar em Esc ou ao deslocar a página.
+    useEffect(() => {
+      if (!menu) return;
+      const close = () => setMenu(null);
+      const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
+      window.addEventListener('mousedown', close);
+      window.addEventListener('scroll', close, true);
+      window.addEventListener('resize', close);
+      window.addEventListener('keydown', key);
+      return () => {
+        window.removeEventListener('mousedown', close);
+        window.removeEventListener('scroll', close, true);
+        window.removeEventListener('resize', close);
+        window.removeEventListener('keydown', key);
+      };
+    }, [menu]);
 
     useImperativeHandle(ref, () => ({
       getHtml: () => el.current?.innerHTML ?? '',
@@ -122,6 +163,88 @@ export const BodyEditor = forwardRef<
       if (text) document.execCommand('insertText', false, text);
     }
 
+    function onContextMenu(e: ReactMouseEvent<HTMLDivElement>) {
+      const img = (e.target as HTMLElement).closest('img');
+      if (!img || !el.current?.contains(img)) return; // no texto fica o menu normal do navegador
+      e.preventDefault();
+      setMenu({ x: Math.min(e.clientX, window.innerWidth - 190), y: Math.min(e.clientY, window.innerHeight - 170), img });
+    }
+
+    /** Seleciona a imagem (para Cortar/Apagar poderem ser desfeitos com Ctrl+Z). */
+    function selectImage(img: HTMLImageElement) {
+      const sel = window.getSelection();
+      if (!sel) return;
+      el.current?.focus();
+      const r = document.createRange();
+      r.selectNode(img);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+
+    function caretAfter(img: HTMLImageElement) {
+      const sel = window.getSelection();
+      if (!sel) return;
+      el.current?.focus();
+      const r = document.createRange();
+      r.setStartAfter(img);
+      r.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(r);
+    }
+
+    async function copyImage(img: HTMLImageElement): Promise<boolean> {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': imageAsPng(img) })]);
+        return true;
+      } catch {
+        onError('Não foi possível copiar a imagem. Tente de novo.');
+        return false;
+      }
+    }
+
+    async function menuAction(action: 'cut' | 'copy' | 'paste' | 'delete') {
+      if (!menu) return;
+      const { img } = menu;
+      setMenu(null);
+      if (action === 'copy') {
+        await copyImage(img);
+      } else if (action === 'cut') {
+        if (await copyImage(img)) {
+          selectImage(img);
+          document.execCommand('delete');
+        }
+      } else if (action === 'delete') {
+        selectImage(img);
+        document.execCommand('delete');
+      } else {
+        // Colar logo a seguir à imagem.
+        caretAfter(img);
+        try {
+          const items = await navigator.clipboard.read();
+          for (const it of items) {
+            const type = it.types.find((t) => IMAGE_TYPES.includes(t));
+            if (type) {
+              const blob = await it.getType(type);
+              caretAfter(img);
+              await insertImages([new File([blob], `imagem-colada.${type.split('/')[1]}`, { type })]);
+              return;
+            }
+          }
+          for (const it of items) {
+            if (it.types.includes('text/plain')) {
+              const text = await (await it.getType('text/plain')).text();
+              caretAfter(img);
+              if (text) document.execCommand('insertText', false, text);
+              return;
+            }
+          }
+          onError('Não há nada copiado para colar.');
+        } catch {
+          onError('O navegador não deixou colar por aqui. Clique ao lado da imagem e carregue em Ctrl+V.');
+        }
+      }
+    }
+
     function onDrop(e: DragEvent<HTMLDivElement>) {
       const all = Array.from(e.dataTransfer.files);
       if (!all.length) return;
@@ -148,7 +271,30 @@ export const BodyEditor = forwardRef<
           onPaste={onPaste}
           onDrop={onDrop}
           onDragOver={(e) => e.preventDefault()}
+          onContextMenu={onContextMenu}
         />
+        {menu && (
+          <div
+            className="img-menu"
+            role="menu"
+            style={{ left: menu.x, top: menu.y }}
+            onMouseDown={(e) => e.stopPropagation()}
+            onContextMenu={(e) => e.preventDefault()}
+          >
+            <button type="button" role="menuitem" onClick={() => void menuAction('cut')}>
+              ✂ Cortar <span>Ctrl+X</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => void menuAction('copy')}>
+              ⧉ Copiar <span>Ctrl+C</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => void menuAction('paste')}>
+              📋 Colar <span>Ctrl+V</span>
+            </button>
+            <button type="button" role="menuitem" onClick={() => void menuAction('delete')}>
+              🗑 Apagar imagem <span>Del</span>
+            </button>
+          </div>
+        )}
         {busy > 0 && <div className="muted small">A colocar a imagem…</div>}
       </div>
     );

@@ -7,6 +7,7 @@ import { Attachment, Composer, ComposeMode, ComposePrefill, fmtSize } from '../l
 import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
 import { ArchiveReader, EMPTY_FILTERS, Finder, type Found } from '../lib/finder';
 import { QuotaAlerts } from '../lib/quota';
+import { printMessage, wireLinks } from '../lib/message-tools';
 
 interface Address {
   name?: string;
@@ -560,6 +561,8 @@ function Reader({
   function fit() {
     const f = frame.current;
     const doc = f?.contentDocument;
+    // Links clicáveis, sempre num separador novo.
+    wireLinks(doc);
     if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
     // Imagens no texto da mensagem: clicar abre em ecrã grande (exceto se forem links).
     doc?.querySelectorAll('img').forEach((img) => {
@@ -664,6 +667,26 @@ function Reader({
         </button>
         <button className="btn btn-unread" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
           ✉ Marcar como não lida
+        </button>
+        <button
+          className="btn btn-print"
+          title="Imprimir só esta mensagem (cabeçalhos e texto)"
+          onClick={() =>
+            printMessage(
+              {
+                subject: m.subject,
+                from: m.fromName ? `${m.fromName} <${m.fromAddress}>` : (m.fromAddress ?? ''),
+                to: m.to.map(fmtAddr).join(', ') || '—',
+                cc: m.cc.map(fmtAddr).join(', '),
+                date: new Date(m.receivedAt).toLocaleString('pt-PT'),
+                account: accountLabel(m.accountAddress),
+                attachments: m.attachments.map((a) => a.filename),
+              },
+              frame.current,
+            )
+          }
+        >
+          🖨 Imprimir
         </button>
       </div>
       {error && <div className="error">{error}</div>}

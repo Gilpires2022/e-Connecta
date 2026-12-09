@@ -926,6 +926,10 @@ textarea {
   background: #475569;
 }
 
+.btn-print {
+  background: #0369a1;
+}
+
 .btn-send {
   background: #16a34a;
   font-size: 14px;
@@ -1859,4 +1863,42 @@ textarea {
 .quota-error {
   background: var(--danger-bg);
   border-color: var(--danger);
+}
+
+/* Menu do botão direito sobre uma imagem no editor de e-mail */
+.img-menu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 180px;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.18);
+}
+
+.img-menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: #111;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.img-menu button:hover,
+.img-menu button:focus-visible {
+  background: #e0f2fe;
+}
+
+.img-menu button span {
+  color: #64748b;
+  font-size: 12px;
 }
