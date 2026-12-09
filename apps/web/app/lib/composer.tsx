@@ -150,23 +150,40 @@ export function Composer({
   /** Rascunho guardado antes (substituído pela versão seguinte, apagado ao enviar). */
   const savedDraft = useRef<{ accountId: string; providerId: string } | null>(null);
   const saving = useRef<Promise<boolean> | null>(null);
+  /** A mensagem já foi enviada ou fechada pelo botão: nada a guardar ao sair. */
+  const finished = useRef(false);
+  /** Último texto do editor (o editor pode já não existir quando a janela de escrita desaparece). */
+  const lastHtml = useRef(prefill?.html ?? '');
+  const lastEmpty = useRef(!prefill?.html);
+  const autoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftNote, setDraftNote] = useState('');
+
+  /** Algo mudou: guarda sozinho 15 segundos depois da última alteração. */
   const touch = () => {
     dirty.current = true;
+    if (editor.current) {
+      lastHtml.current = editor.current.getHtml();
+      lastEmpty.current = editor.current.isEmpty();
+    }
+    if (autoTimer.current) clearTimeout(autoTimer.current);
+    autoTimer.current = setTimeout(() => void saveRef.current(), 15_000);
   };
 
   function hasContent() {
-    return Boolean(to.trim() || cc.trim() || bcc.trim() || subject.trim() || uploads.length || !editor.current?.isEmpty());
+    const empty = editor.current ? editor.current.isEmpty() : lastEmpty.current;
+    return Boolean(to.trim() || cc.trim() || bcc.trim() || subject.trim() || uploads.length || !empty);
   }
 
   function draftBody() {
+    const html = editor.current ? editor.current.getHtml() : lastHtml.current;
+    lastHtml.current = html;
     return {
       accountId,
       to,
       cc,
       bcc,
       subject,
-      html: editor.current?.getHtml() ?? '',
+      html,
       signatureId: signatureId || null,
       signatureText: sig && signatureText !== sig.text ? signatureText : undefined,
       uploadIds: uploads.map((u) => u.id),
@@ -180,7 +197,7 @@ export function Composer({
   /** Guarda nos Rascunhos (só se houver alterações). Devolve true se ficou guardada. */
   async function saveDraft(): Promise<boolean> {
     if (saving.current) await saving.current;
-    if (!dirty.current || !accountId || !hasContent()) return false;
+    if (finished.current || !dirty.current || !accountId || !hasContent()) return false;
     dirty.current = false;
     const job = api<{ accountId: string; providerId: string }>('/mail/drafts', draftBody())
       .then((r) => {
@@ -188,9 +205,11 @@ export function Composer({
         setDraftNote(`Guardada nos Rascunhos às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`);
         return true;
       })
-      .catch(() => {
+      .catch((e) => {
         dirty.current = true; // tenta de novo mais tarde
-        setDraftNote('Não foi possível guardar nos Rascunhos (vou tentar de novo).');
+        setDraftNote(`Não foi possível guardar nos Rascunhos: ${(e as Error).message}`);
+        if (autoTimer.current) clearTimeout(autoTimer.current);
+        autoTimer.current = setTimeout(() => void saveRef.current(), 30_000);
         return false;
       })
       .finally(() => {
@@ -199,39 +218,38 @@ export function Composer({
     saving.current = job;
     return job;
   }
+  // A versão mais recente (com o texto atual), para os temporizadores e para a saída.
+  const saveRef = useRef(saveDraft);
+  saveRef.current = saveDraft;
+  const leaveRef = useRef(() => {});
+  leaveRef.current = () => {
+    if (finished.current || !dirty.current || !accountId || !hasContent()) return;
+    dirty.current = false;
+    void fetch('/api/mail/drafts', {
+      method: 'POST',
+      keepalive: true,
+      credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(draftBody()),
+    }).catch(() => undefined);
+  };
 
-  // Guarda sozinho de minuto a minuto enquanto escreve.
   useEffect(() => {
-    const t = setInterval(() => {
-      if (!busy) void saveDraft();
-    }, 60_000);
-    return () => clearInterval(t);
-  });
-
-  // Se fechar o separador ou o navegador a meio, guarda o que estiver escrito.
-  useEffect(() => {
-    const leave = () => {
-      if (!dirty.current || !accountId || !hasContent()) return;
-      try {
-        void fetch('/api/mail/drafts', {
-          method: 'POST',
-          keepalive: true,
-          credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(draftBody()),
-        });
-        dirty.current = false;
-      } catch {
-        // sem nada a fazer
-      }
-    };
+    // Se fechar o separador, recarregar a página (F5) ou o navegador a meio, guarda o que estiver escrito.
+    const leave = () => leaveRef.current();
     window.addEventListener('pagehide', leave);
-    return () => window.removeEventListener('pagehide', leave);
-  });
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      if (autoTimer.current) clearTimeout(autoTimer.current);
+      // A janela de escrita desapareceu sem Fechar nem Enviar (ex.: abriu outra mensagem): guarda.
+      leave();
+    };
+  }, []);
 
   /** Fechar: guarda primeiro nos Rascunhos o que foi escrito e não enviado. */
   async function close() {
     const now = await saveDraft();
+    finished.current = true;
     const saved = now || Boolean(savedDraft.current);
     onClose(saved ? 'A mensagem não enviada ficou guardada nos Rascunhos.' : undefined, saved);
   }
@@ -366,6 +384,7 @@ export function Composer({
       else if (mode === 'forward') await api(`/mail/messages/${original!.id}/forward`, body);
       else await api(`/mail/messages/${original!.id}/reply`, body);
       dirty.current = false;
+      finished.current = true;
       savedDraft.current = null;
       const from = accounts.find((a) => a.id === accountId)?.address ?? '';
       onSent(`Mensagem enviada a partir de ${from}.`);
