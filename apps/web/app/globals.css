@@ -1902,3 +1902,48 @@ textarea {
   color: #64748b;
   font-size: 12px;
 }
+
+/* Anexo aberto para ver antes de guardar */
+.att-view {
+  width: min(1100px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgb(0 0 0 / 0.5);
+}
+
+.att-view-frame {
+  flex: 1;
+  width: 100%;
+  border: 0;
+}
+
+.att-view-text {
+  flex: 1;
+  margin: 0;
+  padding: 16px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  color: #111;
+}
+
+.att-view-msg {
+  margin: auto;
+  padding: 24px;
+  text-align: center;
+  color: #111;
+  line-height: 1.6;
+}
+
+button.att-chip {
+  width: auto;
+  margin: 0;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}

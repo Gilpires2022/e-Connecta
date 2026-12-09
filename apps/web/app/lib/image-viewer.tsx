@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect } from 'react';
+import { fetchBlob, saveFileAs } from './attachment-viewer';
 
 export interface ViewerImage {
   src: string;
@@ -48,9 +49,17 @@ export function ImageViewer({
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
           {img.download && (
-            <a className="btn btn-archive" href={img.download} download>
-              ⬇ Descarregar
-            </a>
+            <button
+              className="btn btn-archive"
+              onClick={() => {
+                const url = img.download!;
+                void saveFileAs(img.name ?? 'imagem', () => fetchBlob(url)).catch(() => {
+                  window.location.href = url;
+                });
+              }}
+            >
+              💾 Guardar como…
+            </button>
           )}
           <button className="btn btn-trash" onClick={onClose}>
             ✕ Fechar

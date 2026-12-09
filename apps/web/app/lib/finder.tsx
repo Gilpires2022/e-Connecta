@@ -5,6 +5,7 @@ import { api } from './api';
 import { Attachment, Composer, ComposePrefill, fmtSize } from './composer';
 import { ImageViewer, looksLikeImage, ViewerImage } from './image-viewer';
 import { printMessage, wireLinks } from './message-tools';
+import { AttachmentViewer } from './attachment-viewer';
 
 /**
  * "Procurar mensagem": uma só pesquisa nas pastas do e-Connecta e no arquivo do OneDrive (.eml).
@@ -410,6 +411,8 @@ export function ArchiveReader({
   const [m, setM] = useState<ArchiveFull | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null);
+  /** Anexo aberto para ver (antes de guardar). */
+  const [openAtt, setOpenAtt] = useState<{ url: string; attachment: Attachment } | null>(null);
   const [writing, setWriting] = useState<ComposePrefill | null>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const base = `/api/mail/archive/messages/${id}`;
@@ -556,12 +559,26 @@ export function ArchiveReader({
               );
             }
             return (
-              <a key={a.id} className="att-chip" href={url} download>
+              <button
+                key={a.id}
+                type="button"
+                className="att-chip"
+                title={`Abrir ${a.filename} (depois pode guardar)`}
+                onClick={() => setOpenAtt({ url, attachment: a })}
+              >
                 📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
-              </a>
+              </button>
             );
           })}
         </div>
+      )}
+      {openAtt && (
+        <AttachmentViewer
+          url={openAtt.url}
+          attachment={openAtt.attachment}
+          onClose={() => setOpenAtt(null)}
+          toast={toast}
+        />
       )}
       {viewer && (
         <ImageViewer

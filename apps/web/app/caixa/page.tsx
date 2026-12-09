@@ -8,6 +8,7 @@ import { ImageViewer, looksLikeImage, ViewerImage } from '../lib/image-viewer';
 import { ArchiveReader, EMPTY_FILTERS, Finder, type Found } from '../lib/finder';
 import { QuotaAlerts } from '../lib/quota';
 import { printMessage, wireLinks } from '../lib/message-tools';
+import { AttachmentViewer } from '../lib/attachment-viewer';
 
 interface Address {
   name?: string;
@@ -517,6 +518,8 @@ function Reader({
   const frame = useRef<HTMLIFrameElement>(null);
   const top = useRef<HTMLDivElement>(null);
   const [viewer, setViewer] = useState<{ images: ViewerImage[]; index: number } | null>(null);
+  /** Anexo aberto para ver (antes de guardar). */
+  const [openAtt, setOpenAtt] = useState<{ url: string; attachment: Attachment } | null>(null);
   const [draft, setDraft] = useState<ComposePrefill | null>(null);
 
   /** Abre o rascunho na janela de escrita, já preenchido. */
@@ -768,12 +771,26 @@ function Reader({
               );
             }
             return (
-              <a key={a.id} className="att-chip" href={url} download>
+              <button
+                key={a.id}
+                type="button"
+                className="att-chip"
+                title={`Abrir ${a.filename} (depois pode guardar)`}
+                onClick={() => setOpenAtt({ url, attachment: a })}
+              >
                 📎 {a.filename} <span className="muted">({fmtSize(a.size)})</span>
-              </a>
+              </button>
             );
           })}
         </div>
+      )}
+      {openAtt && (
+        <AttachmentViewer
+          url={openAtt.url}
+          attachment={openAtt.attachment}
+          onClose={() => setOpenAtt(null)}
+          toast={toast}
+        />
       )}
       {viewer && (
         <ImageViewer
