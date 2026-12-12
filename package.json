@@ -21,7 +21,8 @@
     "db:up": "docker compose -p connecta --env-file .env -f infrastructure/docker/docker-compose.yml up -d",
     "db:migrate": "pnpm --filter @connecta/api db:deploy",
     "chaves": "node scripts/configurar-chaves.mjs",
-    "dev:all": "pnpm -r --parallel --if-present dev"
+    "dev:all": "pnpm -r --parallel --if-present dev",
+    "verificar": "node scripts/verificar-ambiente.mjs"
   },
   "devDependencies": {
     "prettier": "^3.6.2",
