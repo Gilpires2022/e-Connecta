@@ -5,9 +5,17 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  typecheck-build:
+  verificar:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
@@ -18,5 +26,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter "./packages/**" build
       - run: pnpm typecheck
+      - run: pnpm test
       - run: pnpm --filter @connecta/api build
       - run: pnpm --filter @connecta/web build
