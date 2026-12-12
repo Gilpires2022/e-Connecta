@@ -16,12 +16,12 @@ A velocidade percebida vem sobretudo de:
 
 ## Metas propostas para o e-Connecta (a validar em testes próprios)
 
-| Métrica | Meta inicial | Como medir |
-|---|---|---|
-| Abrir conversa já sincronizada | < 100 ms | Cache local (IndexedDB na web, SQLite no Tauri) |
-| Passar à conversa seguinte | < 50 ms | Pré-carregar a próxima mensagem |
-| Abrir paleta de comandos | < 50 ms | Índice de ações em memória |
-| Pesquisa local por remetente/assunto | < 300 ms | Índice local + fallback ao servidor |
+| Métrica                               | Meta inicial      | Como medir                                       |
+| ------------------------------------- | ----------------- | ------------------------------------------------ |
+| Abrir conversa já sincronizada        | < 100 ms          | Cache local (IndexedDB na web, SQLite no Tauri)  |
+| Passar à conversa seguinte            | < 50 ms           | Pré-carregar a próxima mensagem                  |
+| Abrir paleta de comandos              | < 50 ms           | Índice de ações em memória                       |
+| Pesquisa local por remetente/assunto  | < 300 ms          | Índice local + fallback ao servidor              |
 | Ação otimista (arquivar, marcar lida) | Feedback imediato | UI otimista + fila de sincronização com reversão |
 
 Estas metas são proposta do benchmark, não números do Superhuman.

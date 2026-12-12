@@ -58,7 +58,9 @@ export function QuotaAlerts() {
       else
         setDone(
           `Feito: ${r.lastClean?.apagadas ?? 0} mensagens apagadas do servidor` +
-            (r.lastClean?.percentDepois != null ? `. A caixa está agora a ${r.lastClean.percentDepois}%.` : '.'),
+            (r.lastClean?.percentDepois != null
+              ? `. A caixa está agora a ${r.lastClean.percentDepois}%.`
+              : '.'),
         );
     } catch (e) {
       setError((e as Error).message);
@@ -87,26 +89,38 @@ export function QuotaAlerts() {
           <div className="small">
             {a.address} está a <b>{a.percent}%</b>.
           </div>
-          {a.phase === 'exporting' && <div className="small">A guardar as mensagens no OneDrive…</div>}
+          {a.phase === 'exporting' && (
+            <div className="small">A guardar as mensagens no OneDrive…</div>
+          )}
           {a.phase === 'cleaning' && <div className="small">A apagar do servidor…</div>}
           {a.phase === 'ready' && a.suggestion && (
             <>
               <div className="small">
-                Já guardei tudo no OneDrive, por pessoa. Posso apagar do servidor as {a.suggestion.mensagens} mensagens
-                anteriores a {dia(a.suggestion.corte)} ({mb(a.suggestion.bytes)}). A caixa desce para cerca de{' '}
-                {a.suggestion.depois}%.
+                Já guardei tudo no OneDrive, por pessoa. Posso apagar do servidor as{' '}
+                {a.suggestion.mensagens} mensagens anteriores a {dia(a.suggestion.corte)} (
+                {mb(a.suggestion.bytes)}). A caixa desce para cerca de {a.suggestion.depois}%.
               </div>
               <div className="quota-buttons">
-                <button className="small-primary" disabled={working === a.accountId} onClick={() => clean(a)}>
+                <button
+                  className="small-primary"
+                  disabled={working === a.accountId}
+                  onClick={() => clean(a)}
+                >
                   {working === a.accountId ? 'A apagar…' : 'Apagar do servidor'}
                 </button>
-                <button className="secondary" disabled={working === a.accountId} onClick={() => later(a)}>
+                <button
+                  className="secondary"
+                  disabled={working === a.accountId}
+                  onClick={() => later(a)}
+                >
                   Agora não
                 </button>
               </div>
             </>
           )}
-          {a.phase === 'error' && <div className="small">{a.message ?? 'Volto a tentar mais tarde.'}</div>}
+          {a.phase === 'error' && (
+            <div className="small">{a.message ?? 'Volto a tentar mais tarde.'}</div>
+          )}
         </div>
       ))}
       {error && <div className="quota-card quota-error">{error}</div>}

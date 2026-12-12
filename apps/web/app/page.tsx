@@ -8,7 +8,6 @@ import { Brand } from './lib/shell';
 
 type Screen = 'loading' | 'offline' | 'setup' | 'login' | 'home';
 
-
 export default function Page() {
   const [screen, setScreen] = useState<Screen>('loading');
   const [user, setUser] = useState<User | null>(null);
@@ -86,7 +85,10 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => voi
     }
     setBusy(true);
     try {
-      await api(isSetup ? '/auth/setup' : '/auth/login', isSetup ? { name, email, password } : { email, password });
+      await api(
+        isSetup ? '/auth/setup' : '/auth/login',
+        isSetup ? { name, email, password } : { email, password },
+      );
       onDone();
     } catch (err) {
       setError((err as Error).message);
@@ -108,7 +110,13 @@ function AuthForm({ mode, onDone }: { mode: 'setup' | 'login'; onDone: () => voi
         {isSetup && (
           <>
             <label htmlFor="name">Nome</label>
-            <input id="name" value={name} onChange={(e) => setName(e.target.value)} required autoComplete="name" />
+            <input
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoComplete="name"
+            />
           </>
         )}
         <label htmlFor="email">E-mail</label>

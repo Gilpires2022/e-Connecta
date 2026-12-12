@@ -16,7 +16,13 @@ import { MailService } from './mail.service';
 
 @Module({
   imports: [AuthModule, AccountsModule],
-  controllers: [QuotaController, MailSearchController, MailController, MailImageController, SignaturesController],
+  controllers: [
+    QuotaController,
+    MailSearchController,
+    MailController,
+    MailImageController,
+    SignaturesController,
+  ],
   providers: [MailService, SignaturesService, ArchiveService, FinderService, QuotaService],
 })
 export class MailModule {}

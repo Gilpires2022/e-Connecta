@@ -19,10 +19,10 @@
 
 ## Testes propostos
 
-| Cenário | Meta | Observação |
-|---|---|---|
-| Abrir Lista com 2 000 tarefas | < 1 s até primeira pintura | Virtualização |
-| Mover cartão no Kanban | < 100 ms na interface | Atualização otimista |
-| Criar tarefa a partir de e-mail | < 2 s com anexos até 25 MB | Anexos copiados em segundo plano |
-| Gerar próxima instância recorrente | < 5 s após concluir | Job BullMQ |
-| Pesquisa global com 50 000 e-mails e 5 000 tarefas | < 500 ms | PostgreSQL FTS |
+| Cenário                                            | Meta                       | Observação                       |
+| -------------------------------------------------- | -------------------------- | -------------------------------- |
+| Abrir Lista com 2 000 tarefas                      | < 1 s até primeira pintura | Virtualização                    |
+| Mover cartão no Kanban                             | < 100 ms na interface      | Atualização otimista             |
+| Criar tarefa a partir de e-mail                    | < 2 s com anexos até 25 MB | Anexos copiados em segundo plano |
+| Gerar próxima instância recorrente                 | < 5 s após concluir        | Job BullMQ                       |
+| Pesquisa global com 50 000 e-mails e 5 000 tarefas | < 500 ms                   | PostgreSQL FTS                   |

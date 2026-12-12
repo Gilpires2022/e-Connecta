@@ -1,4 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import type { PublicUser } from '../auth/auth.service';
@@ -18,7 +29,10 @@ export class AccountsController {
   @Get('accounts')
   @UseGuards(AuthGuard)
   async list(@Req() req: AuthedRequest) {
-    return { accounts: await this.accounts.list(req.user.id), providers: this.accounts.providers() };
+    return {
+      accounts: await this.accounts.list(req.user.id),
+      providers: this.accounts.providers(),
+    };
   }
 
   @Post('accounts/imap')
@@ -43,7 +57,11 @@ export class AccountsController {
   /** O site abre este endereço; respondemos com um salto para a página de autorização. */
   @Get('accounts/connect/:provider')
   @UseGuards(AuthGuard)
-  async start(@Req() req: AuthedRequest, @Param('provider') provider: string, @Res() res: Response) {
+  async start(
+    @Req() req: AuthedRequest,
+    @Param('provider') provider: string,
+    @Res() res: Response,
+  ) {
     if (provider !== 'google' && provider !== 'microsoft') {
       return res.redirect(webUrl('/contas?erro=' + encodeURIComponent('Fornecedor desconhecido.')));
     }

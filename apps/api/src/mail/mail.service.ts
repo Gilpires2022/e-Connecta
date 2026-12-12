@@ -102,7 +102,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     this.heartbeat = setInterval(() => {
       const now = Date.now();
       if (now - last > 90_000) {
-        this.log.log(`O computador acordou (parado ${Math.round((now - last) / 60000)} min). A renovar ligações.`);
+        this.log.log(
+          `O computador acordou (parado ${Math.round((now - last) / 60000)} min). A renovar ligações.`,
+        );
         resetNetwork();
         this.scheduleRetry(15_000);
       }
@@ -128,8 +130,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   // ---------- Fornecedores ----------
 
   private provider(account: EmailAccount): MailProvider {
-    if (account.provider === 'google') return new GmailProvider(() => this.accounts.accessToken(account));
-    if (account.provider === 'microsoft') return new GraphProvider(() => this.accounts.accessToken(account));
+    if (account.provider === 'google')
+      return new GmailProvider(() => this.accounts.accessToken(account));
+    if (account.provider === 'microsoft')
+      return new GraphProvider(() => this.accounts.accessToken(account));
     const creds = open<{ username: string; password: string }>(account.credentials);
     return new ImapProvider({
       imapHost: account.imapHost!,
@@ -142,7 +146,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  private async withProvider<T>(account: EmailAccount, fn: (p: MailProvider) => Promise<T>): Promise<T> {
+  private async withProvider<T>(
+    account: EmailAccount,
+    fn: (p: MailProvider) => Promise<T>,
+  ): Promise<T> {
     const p = this.provider(account);
     try {
       return await fn(p);
@@ -173,11 +180,16 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         for (const folder of FOLDERS) {
           let fresh: SyncedMessage[];
           try {
-            fresh = await p.listFolder(folder, folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT);
+            fresh = await p.listFolder(
+              folder,
+              folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT,
+            );
           } catch (err) {
             // A caixa de entrada é essencial; nas outras pastas um erro não pára a conta inteira.
             if (folder === 'inbox' || isNetworkError(err)) throw err;
-            this.log.warn(`Pasta ${folder} de ${account.address} não sincronizada: ${(err as Error).message}`);
+            this.log.warn(
+              `Pasta ${folder} de ${account.address} não sincronizada: ${(err as Error).message}`,
+            );
             continue;
           }
           await this.store(account, folder, fresh);
@@ -191,7 +203,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       void this.prefetch(account);
     } catch (err) {
       const cause = (err as { cause?: { code?: string } }).cause?.code;
-      this.log.warn(`Falha ao sincronizar ${account.address}: ${(err as Error).message}${cause ? ` (${cause})` : ''}`);
+      this.log.warn(
+        `Falha ao sincronizar ${account.address}: ${(err as Error).message}${cause ? ` (${cause})` : ''}`,
+      );
       let msg = (err as Error).message;
       if (isNetworkError(err)) {
         // Falha de ligação passageira (servidor lento, PC acabou de acordar): tenta de novo em 1 minuto.
@@ -209,7 +223,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         msg = networkMessage();
       }
       await this.prisma.emailAccount
-        .update({ where: { id: account.id }, data: { status: 'error', lastError: msg, lastCheckedAt: new Date() } })
+        .update({
+          where: { id: account.id },
+          data: { status: 'error', lastError: msg, lastCheckedAt: new Date() },
+        })
         .catch(() => undefined);
     }
   }
@@ -239,7 +256,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         }),
       };
       await this.prisma.emailMessage.upsert({
-        where: { accountId_folder_providerId: { accountId: account.id, folder, providerId: m.providerId } },
+        where: {
+          accountId_folder_providerId: { accountId: account.id, folder, providerId: m.providerId },
+        },
         create: {
           accountId: account.id,
           folder,
@@ -258,7 +277,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       });
     }
     if (fresh.length) {
-      const oldest = fresh.reduce((d, m) => (m.receivedAt < d ? m.receivedAt : d), fresh[0]!.receivedAt);
+      const oldest = fresh.reduce(
+        (d, m) => (m.receivedAt < d ? m.receivedAt : d),
+        fresh[0]!.receivedAt,
+      );
       const stale = await this.prisma.emailMessage.findMany({
         where: { accountId: account.id, folder, receivedAt: { gte: oldest } },
         select: { id: true, providerId: true },
@@ -305,7 +327,19 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       /** Só mensagens dos últimos N dias. */
       days?: number;
     },
-  ): Promise<{ messages: ListItem[]; accounts: { id: string; address: string; provider: string; status: string; lastError: string | null; lastSyncAt: Date | null; unread: number }[]; folders: Record<string, number> }> {
+  ): Promise<{
+    messages: ListItem[];
+    accounts: {
+      id: string;
+      address: string;
+      provider: string;
+      status: string;
+      lastError: string | null;
+      lastSyncAt: Date | null;
+      unread: number;
+    }[];
+    folders: Record<string, number>;
+  }> {
     // Pesquisa: cada palavra tem de aparecer no assunto, nas pessoas, na pré-visualização ou no texto.
     const words = opts.q ? terms(opts.q) : [];
     const searchAll = words.length > 0 && opts.allFolders;
@@ -334,7 +368,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const accounts = await this.prisma.emailAccount.findMany({
       where: { userId },
       orderBy: { createdAt: 'asc' },
-      select: { id: true, address: true, provider: true, status: true, lastError: true, lastSyncAt: true },
+      select: {
+        id: true,
+        address: true,
+        provider: true,
+        status: true,
+        lastError: true,
+        lastSyncAt: true,
+      },
     });
     const unreadCounts = await this.prisma.emailMessage.groupBy({
       by: ['accountId'],
@@ -345,7 +386,11 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     // Não lidas por pasta (para os números ao lado de cada pasta).
     const folderCounts = await this.prisma.emailMessage.groupBy({
       by: ['folder'],
-      where: { isRead: false, account: { userId }, ...(opts.accountId ? { accountId: opts.accountId } : {}) },
+      where: {
+        isRead: false,
+        account: { userId },
+        ...(opts.accountId ? { accountId: opts.accountId } : {}),
+      },
       _count: { _all: true },
     });
     return {
@@ -383,8 +428,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   }
 
   /** Busca o corpo ao fornecedor, limpa o HTML e descarrega as imagens remotas. */
-  private async loadBody(account: EmailAccount, m: EmailMessage, p?: MailProvider): Promise<EmailMessage> {
-    const body = p ? await p.fetchBody(m.providerId) : await this.withProvider(account, (x) => x.fetchBody(m.providerId));
+  private async loadBody(
+    account: EmailAccount,
+    m: EmailMessage,
+    p?: MailProvider,
+  ): Promise<EmailMessage> {
+    const body = p
+      ? await p.fetchBody(m.providerId)
+      : await this.withProvider(account, (x) => x.fetchBody(m.providerId));
     let html: string;
     let remote: { hash: string; url: string }[] = [];
     if (body.html) ({ html, remote } = cleanHtml(body.html, body.inline));
@@ -393,12 +444,22 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     // No lixo eletrónico não se descarrega nada de fora (podem ser rastreadores ou burlas).
     if (m.folder === 'junk') remote = [];
     await mapLimit(remote, 4, async ({ hash, url }) => {
-      const exists = await this.prisma.remoteImage.findUnique({ where: { urlHash: hash }, select: { urlHash: true } });
+      const exists = await this.prisma.remoteImage.findUnique({
+        where: { urlHash: hash },
+        select: { urlHash: true },
+      });
       if (exists) return;
       const img = await downloadImage(url).catch(() => null);
       if (img) {
         await this.prisma.remoteImage
-          .create({ data: { urlHash: hash, url, contentType: img.contentType, data: new Uint8Array(img.data) } })
+          .create({
+            data: {
+              urlHash: hash,
+              url,
+              contentType: img.contentType,
+              data: new Uint8Array(img.data),
+            },
+          })
           .catch(() => undefined);
       }
     });
@@ -411,8 +472,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         })
       ).map((r) => r.urlHash),
     );
-    html = html.replace(/<img[^>]*src="__CONNECTA_IMG__\/([0-9a-f]+)"[^>]*>/g, (tag, hash: string) =>
-      have.has(hash) ? tag : '',
+    html = html.replace(
+      /<img[^>]*src="__CONNECTA_IMG__\/([0-9a-f]+)"[^>]*>/g,
+      (tag, hash: string) => (have.has(hash) ? tag : ''),
     );
 
     return this.prisma.emailMessage.update({
@@ -468,12 +530,18 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         case 'read':
         case 'unread':
           await p.setRead(m.providerId, action === 'read');
-          await this.prisma.emailMessage.update({ where: { id }, data: { isRead: action === 'read' } });
+          await this.prisma.emailMessage.update({
+            where: { id },
+            data: { isRead: action === 'read' },
+          });
           break;
         case 'star':
         case 'unstar':
           await p.setStarred(m.providerId, action === 'star');
-          await this.prisma.emailMessage.update({ where: { id }, data: { isStarred: action === 'star' } });
+          await this.prisma.emailMessage.update({
+            where: { id },
+            data: { isStarred: action === 'star' },
+          });
           break;
         case 'archive':
           await p.archive(m.providerId);
@@ -497,7 +565,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   async attachment(userId: string, id: string, attId: string): Promise<AttachmentData> {
     const m = await this.own(userId, id);
-    const known = ((m.attachments as unknown as AttachmentInfo[]) ?? []).some((a) => a.id === attId);
+    const known = ((m.attachments as unknown as AttachmentInfo[]) ?? []).some(
+      (a) => a.id === attId,
+    );
     if (!known) throw new NotFoundException('Anexo não encontrado.');
     return this.withProvider(m.account, (p) => p.downloadAttachment(m.providerId, attId));
   }
@@ -515,7 +585,11 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       }
       return out;
     });
-    const base = (m.subject || 'anexos').replace(/[\\/:*?"<>|\r\n]/g, '_').trim().slice(0, 80) || 'anexos';
+    const base =
+      (m.subject || 'anexos')
+        .replace(/[\\/:*?"<>|\r\n]/g, '_')
+        .trim()
+        .slice(0, 80) || 'anexos';
     return { name: `Anexos - ${base}.zip`, data: buildZip(files) };
   }
 
@@ -526,24 +600,40 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
    * Devolve-as como "ficheiros carregados", tal como o botão Anexar.
    */
   async messagesAsUploads(userId: string, ids: unknown) {
-    const list = Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string').slice(0, 30) : [];
+    const list = Array.isArray(ids)
+      ? ids.filter((x): x is string => typeof x === 'string').slice(0, 30)
+      : [];
     if (!list.length) throw new BadRequestException('Escolha pelo menos uma mensagem.');
-    await this.prisma.upload.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+    await this.prisma.upload.deleteMany({
+      where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } },
+    });
     const out: { id: string; filename: string; size: number; contentType: string }[] = [];
     const used = new Set<string>();
     for (const id of list) {
       const m = await this.own(userId, id);
       const data = await this.withProvider(m.account, (p) => p.raw(m.providerId));
       if (data.length > MAX_UPLOAD) {
-        throw new BadRequestException(`"${m.subject || 'sem assunto'}" tem mais de 20 MB e não pode ser anexada.`);
+        throw new BadRequestException(
+          `"${m.subject || 'sem assunto'}" tem mais de 20 MB e não pode ser anexada.`,
+        );
       }
       // Nome do ficheiro: o assunto, sem caracteres proibidos no Windows, sem repetir.
-      const baseName = (m.subject || 'mensagem').replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').trim().slice(0, 100) || 'mensagem';
+      const baseName =
+        (m.subject || 'mensagem')
+          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_')
+          .trim()
+          .slice(0, 100) || 'mensagem';
       let name = `${baseName}.eml`;
       for (let n = 2; used.has(name.toLowerCase()); n++) name = `${baseName} (${n}).eml`;
       used.add(name.toLowerCase());
       const u = await this.prisma.upload.create({
-        data: { userId, filename: name, contentType: 'message/rfc822', size: data.length, data: new Uint8Array(data) },
+        data: {
+          userId,
+          filename: name,
+          contentType: 'message/rfc822',
+          size: data.length,
+          data: new Uint8Array(data),
+        },
       });
       out.push({ id: u.id, filename: u.filename, size: u.size, contentType: u.contentType });
     }
@@ -552,9 +642,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   async upload(userId: string, file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Escolha um ficheiro.');
-    if (file.size > MAX_UPLOAD) throw new BadRequestException('Cada ficheiro pode ter no máximo 20 MB.');
+    if (file.size > MAX_UPLOAD)
+      throw new BadRequestException('Cada ficheiro pode ter no máximo 20 MB.');
     // Limpa ficheiros esquecidos com mais de 1 dia.
-    await this.prisma.upload.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } } });
+    await this.prisma.upload.deleteMany({
+      where: { createdAt: { lt: new Date(Date.now() - 86_400_000) } },
+    });
     const u = await this.prisma.upload.create({
       data: {
         userId,
@@ -612,10 +705,18 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
    * Monta e envia uma mensagem: texto + assinatura escolhida (com logótipos) + citação + anexos.
    * Usado por "Escrever", "Responder", "Responder a todos" e "Reencaminhar".
    */
-  private async deliver(userId: string, account: EmailAccount, input: Record<string, unknown>, extra: DeliverExtra) {
+  private async deliver(
+    userId: string,
+    account: EmailAccount,
+    input: Record<string, unknown>,
+    extra: DeliverExtra,
+  ) {
     const { mail, attachments, used } = await this.buildMail(userId, account, input, extra, false);
     await this.withProvider(account, async (p) => {
-      const total = attachments.reduce((n, a) => n + ((a.content as Buffer | undefined)?.length ?? 0), 0);
+      const total = attachments.reduce(
+        (n, a) => n + ((a.content as Buffer | undefined)?.length ?? 0),
+        0,
+      );
       if (total * 1.37 > p.maxSendBytes) {
         throw new BadRequestException(
           `Os anexos são grandes demais para ${account.address} (máximo ~${Math.floor(p.maxSendBytes / 1.37 / 1024 / 1024)} MB).`,
@@ -650,7 +751,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     draft: boolean,
   ) {
     // O editor envia HTML (com imagens coladas); versões antigas enviavam só texto.
-    const composed = typeof input.html === 'string' && input.html.trim() ? cleanComposeHtml(input.html) : null;
+    const composed =
+      typeof input.html === 'string' && input.html.trim() ? cleanComposeHtml(input.html) : null;
     const text = composed
       ? composeHtmlToText(composed.html)
       : typeof input.text === 'string'
@@ -662,7 +764,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         throw new BadRequestException('Indique pelo menos um destinatário.');
       }
       if (!extra.subject.trim()) throw new BadRequestException('Escreva um assunto.');
-      if (!text.trim() && !composed?.uploadIds.length && !extra.quoteHtml) throw new BadRequestException('A mensagem está vazia.');
+      if (!text.trim() && !composed?.uploadIds.length && !extra.quoteHtml)
+        throw new BadRequestException('A mensagem está vazia.');
     }
 
     const sig = await this.signatures.forSending(userId, input.signatureId, input.signatureText);
@@ -678,10 +781,14 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       : [];
 
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-    const sigHtml = sig ? signatureHtml(sig.text, sig.images, (id) => `cid:sig-${id}@connecta`) : '';
+    const sigHtml = sig
+      ? signatureHtml(sig.text, sig.images, (id) => `cid:sig-${id}@connecta`)
+      : '';
     const html =
       `<div style="font-family:Calibri,Arial,sans-serif;font-size:14px">` +
-      (composed ? `<div>${composed.html}</div>` : `<div style="white-space:pre-wrap">${esc(text)}</div>`) +
+      (composed
+        ? `<div>${composed.html}</div>`
+        : `<div style="white-space:pre-wrap">${esc(text)}</div>`) +
       (sigHtml ? `<br>${sigHtml}` : '') +
       (extra.quoteHtml ? `<br>${extra.quoteHtml}` : '') +
       `</div>`;
@@ -702,8 +809,16 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         contentType: u.contentType,
         cid: `up-${u.id}@connecta`,
       })),
-      ...uploads.map((u) => ({ filename: u.filename, content: Buffer.from(u.data), contentType: u.contentType })),
-      ...(extra.forwarded ?? []).map((a) => ({ filename: a.filename, content: a.data, contentType: a.contentType })),
+      ...uploads.map((u) => ({
+        filename: u.filename,
+        content: Buffer.from(u.data),
+        contentType: u.contentType,
+      })),
+      ...(extra.forwarded ?? []).map((a) => ({
+        filename: a.filename,
+        content: a.data,
+        contentType: a.contentType,
+      })),
     ];
 
     const mail: MailOptions = {
@@ -723,7 +838,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   }
 
   private async ownAccount(userId: string, accountId: unknown): Promise<EmailAccount> {
-    if (typeof accountId !== 'string') throw new BadRequestException('Escolha a conta de onde envia.');
+    if (typeof accountId !== 'string')
+      throw new BadRequestException('Escolha a conta de onde envia.');
     const a = await this.prisma.emailAccount.findFirst({ where: { id: accountId, userId } });
     if (!a) throw new BadRequestException('Conta de envio desconhecida.');
     return a;
@@ -734,8 +850,12 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const when = m.receivedAt.toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' });
     const who = m.fromName ? `${m.fromName} <${m.fromAddress}>` : (m.fromAddress ?? '');
-    const body = (m.bodyHtml ?? '').replace(/<img[^>]*src="__CONNECTA_IMG__\/[0-9a-f]+"[^>]*>/g, '');
-    const fmt = (l: Address[]) => l.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(', ');
+    const body = (m.bodyHtml ?? '').replace(
+      /<img[^>]*src="__CONNECTA_IMG__\/[0-9a-f]+"[^>]*>/g,
+      '',
+    );
+    const fmt = (l: Address[]) =>
+      l.map((a) => (a.name ? `${a.name} <${a.address}>` : a.address)).join(', ');
     const plainBody = m.bodyText ?? snippetOf(m.bodyHtml ?? '', undefined);
     if (kind === 'reply') {
       return {
@@ -754,7 +874,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       `Data: ${when}`,
       `Assunto: ${m.subject}`,
       `Para: ${fmt(m.toList as unknown as Address[])}`,
-      ...((m.ccList as unknown as Address[]).length ? [`Cc: ${fmt(m.ccList as unknown as Address[])}`] : []),
+      ...((m.ccList as unknown as Address[]).length
+        ? [`Cc: ${fmt(m.ccList as unknown as Address[])}`]
+        : []),
     ];
     return {
       html: `<div>${head.map(esc).join('<br>')}</div><br>${body}`,
@@ -778,7 +900,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
    */
   async saveDraft(userId: string, input: Record<string, unknown>) {
     const account = await this.ownAccount(userId, input.accountId);
-    const kind = input.kind === 'reply' || input.kind === 'all' || input.kind === 'forward' ? input.kind : 'new';
+    const kind =
+      input.kind === 'reply' || input.kind === 'all' || input.kind === 'forward'
+        ? input.kind
+        : 'new';
     let extra: DeliverExtra = {
       to: this.parseList(input.to, true),
       cc: this.parseList(input.cc, true),
@@ -789,7 +914,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       const m = m0.bodyFetchedAt ? m0 : await this.loadBody(m0.account, m0);
       if (kind === 'forward') {
         const q = this.quote(m, 'forward');
-        const atts = input.includeAttachments !== false ? ((m.attachments as unknown as AttachmentInfo[]) ?? []) : [];
+        const atts =
+          input.includeAttachments !== false
+            ? ((m.attachments as unknown as AttachmentInfo[]) ?? [])
+            : [];
         const forwarded = atts.length
           ? await this.withProvider(m0.account, async (p) => {
               const out: AttachmentData[] = [];
@@ -811,7 +939,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       }
     }
     const { mail } = await this.buildMail(userId, account, input, extra, true);
-    const providerId = await this.withProvider(account, (p) => p.saveDraft(mail, extra.threadId ?? null));
+    const providerId = await this.withProvider(account, (p) =>
+      p.saveDraft(mail, extra.threadId ?? null),
+    );
 
     // Apaga a versão anterior deste mesmo rascunho (guardada há pouco pelo e-Connecta).
     const old = input.replace as { providerId?: unknown } | undefined;

@@ -29,7 +29,11 @@ export class CalendarPermissionError extends Error {}
 
 const TZ = 'Europe/Lisbon';
 
-async function call<T>(url: string, token: string, init?: RequestInit & { prefer?: string }): Promise<T> {
+async function call<T>(
+  url: string,
+  token: string,
+  init?: RequestInit & { prefer?: string },
+): Promise<T> {
   const res = await fetch(url, {
     ...init,
     headers: {
@@ -52,7 +56,12 @@ async function call<T>(url: string, token: string, init?: RequestInit & { prefer
 
 /** Data local (Lisboa) "AAAA-MM-DD" de um instante. */
 function localDate(d: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: TZ,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(d);
 }
 
 function nextDay(ymd: string): string {
@@ -116,7 +125,12 @@ function graphBody(ev: EventInput) {
       : { dateTime: ev.start.toISOString().replace('Z', ''), timeZone: 'UTC' },
     end: allDay
       ? { dateTime: `${nextDay(startDate)}T00:00:00`, timeZone: TZ }
-      : { dateTime: (ev.end ?? new Date(ev.start.getTime() + 3600_000)).toISOString().replace('Z', ''), timeZone: 'UTC' },
+      : {
+          dateTime: (ev.end ?? new Date(ev.start.getTime() + 3600_000))
+            .toISOString()
+            .replace('Z', ''),
+          timeZone: 'UTC',
+        },
     location: { displayName: ev.location ?? '' },
     isReminderOn: ev.reminderMinutes !== null,
     ...(ev.reminderMinutes !== null ? { reminderMinutesBeforeStart: ev.reminderMinutes } : {}),
@@ -124,12 +138,18 @@ function graphBody(ev: EventInput) {
 }
 
 export async function graphCreate(token: string, ev: EventInput): Promise<string> {
-  const r = await call<{ id: string }>(`${GRAPH}/events`, token, { method: 'POST', body: JSON.stringify(graphBody(ev)) });
+  const r = await call<{ id: string }>(`${GRAPH}/events`, token, {
+    method: 'POST',
+    body: JSON.stringify(graphBody(ev)),
+  });
   return r.id;
 }
 
 export async function graphUpdate(token: string, id: string, ev: EventInput): Promise<void> {
-  await call(`${GRAPH}/events/${encodeURIComponent(id)}`, token, { method: 'PATCH', body: JSON.stringify(graphBody(ev)) });
+  await call(`${GRAPH}/events/${encodeURIComponent(id)}`, token, {
+    method: 'PATCH',
+    body: JSON.stringify(graphBody(ev)),
+  });
 }
 
 export async function graphDelete(token: string, id: string): Promise<void> {
@@ -151,7 +171,10 @@ interface GoogleEvent {
 
 const GCAL = 'https://www.googleapis.com/calendar/v3/calendars/primary/events';
 
-function googleDate(x: { dateTime?: string; date?: string } | undefined): { d: Date | null; allDay: boolean } {
+function googleDate(x: { dateTime?: string; date?: string } | undefined): {
+  d: Date | null;
+  allDay: boolean;
+} {
   if (!x) return { d: null, allDay: false };
   if (x.dateTime) return { d: new Date(x.dateTime), allDay: false };
   if (x.date) return { d: new Date(`${x.date}T00:00:00`), allDay: true };
@@ -170,7 +193,10 @@ export async function googleList(token: string, from: Date, to: Date): Promise<E
       maxResults: '250',
       ...(pageToken ? { pageToken } : {}),
     });
-    const page: { items?: GoogleEvent[]; nextPageToken?: string } = await call(`${GCAL}?${q.toString()}`, token);
+    const page: { items?: GoogleEvent[]; nextPageToken?: string } = await call(
+      `${GCAL}?${q.toString()}`,
+      token,
+    );
     for (const e of page.items ?? []) {
       if (e.status === 'cancelled') continue;
       const s = googleDate(e.start);
@@ -201,7 +227,10 @@ function googleBody(ev: EventInput) {
     start: ev.allDay ? { date: startDate } : { dateTime: ev.start.toISOString(), timeZone: TZ },
     end: ev.allDay
       ? { date: nextDay(startDate) }
-      : { dateTime: (ev.end ?? new Date(ev.start.getTime() + 3600_000)).toISOString(), timeZone: TZ },
+      : {
+          dateTime: (ev.end ?? new Date(ev.start.getTime() + 3600_000)).toISOString(),
+          timeZone: TZ,
+        },
     reminders:
       ev.reminderMinutes === null
         ? { useDefault: false, overrides: [] }
@@ -210,12 +239,18 @@ function googleBody(ev: EventInput) {
 }
 
 export async function googleCreate(token: string, ev: EventInput): Promise<string> {
-  const r = await call<{ id: string }>(GCAL, token, { method: 'POST', body: JSON.stringify(googleBody(ev)) });
+  const r = await call<{ id: string }>(GCAL, token, {
+    method: 'POST',
+    body: JSON.stringify(googleBody(ev)),
+  });
   return r.id;
 }
 
 export async function googleUpdate(token: string, id: string, ev: EventInput): Promise<void> {
-  await call(`${GCAL}/${encodeURIComponent(id)}`, token, { method: 'PUT', body: JSON.stringify(googleBody(ev)) });
+  await call(`${GCAL}/${encodeURIComponent(id)}`, token, {
+    method: 'PUT',
+    body: JSON.stringify(googleBody(ev)),
+  });
 }
 
 export async function googleDelete(token: string, id: string): Promise<void> {

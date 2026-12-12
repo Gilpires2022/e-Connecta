@@ -1,14 +1,14 @@
 # Thunderbird — Visão geral
 
-| Campo | Registo |
-|---|---|
-| **Produto** | Mozilla Thunderbird (desktop; também Android, iOS em desenvolvimento) |
-| **Versão/Data** | 153.0esr (22/07/2026), 153.0.3 / 153.0.3esr (11/08/2026); suporte Microsoft Graph a partir da 154 (canal Release). Consultado em 2026-10-14 |
-| **Fonte** | Notas de versão, base de conhecimento support.mozilla.org, wiki.mozilla.org, blog oficial, Wikipédia, imprensa técnica. Lista no fim |
+| Campo                  | Registo                                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Produto**            | Mozilla Thunderbird (desktop; também Android, iOS em desenvolvimento)                                                                                              |
+| **Versão/Data**        | 153.0esr (22/07/2026), 153.0.3 / 153.0.3esr (11/08/2026); suporte Microsoft Graph a partir da 154 (canal Release). Consultado em 2026-10-14                        |
+| **Fonte**              | Notas de versão, base de conhecimento support.mozilla.org, wiki.mozilla.org, blog oficial, Wikipédia, imprensa técnica. Lista no fim                               |
 | **Objetivo analisado** | IMAP/SMTP, configuração automática de contas, OAuth, certificados/TLS, assinaturas por identidade, pastas unificadas, conteúdo remoto, pesquisa e múltiplas contas |
-| **Fluxos observados** | Ver [user-flows.md](user-flows.md) |
-| **Funcionalidades** | Ver [feature-matrix.md](feature-matrix.md) |
-| **Responsável** | Claude (pesquisa documental), revisão por Gilberto |
+| **Fluxos observados**  | Ver [user-flows.md](user-flows.md)                                                                                                                                 |
+| **Funcionalidades**    | Ver [feature-matrix.md](feature-matrix.md)                                                                                                                         |
+| **Responsável**        | Claude (pesquisa documental), revisão por Gilberto                                                                                                                 |
 
 ## Resumo
 

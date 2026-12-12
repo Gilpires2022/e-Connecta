@@ -17,8 +17,8 @@
 
 ## Testes propostos
 
-| Cenário | Meta | Observação |
-|---|---|---|
-| Primeira sincronização IMAP de 10 000 mensagens (só cabeçalhos) | < 2 min | Contra Biosphere numa conta de teste |
-| Sincronização incremental sem alterações | < 2 s | Nada descarregado além de estado |
-| Reinício da app | 0 cabeçalhos re-descarregados | Regressão do erro corrigido no TB 153 |
+| Cenário                                                         | Meta                          | Observação                            |
+| --------------------------------------------------------------- | ----------------------------- | ------------------------------------- |
+| Primeira sincronização IMAP de 10 000 mensagens (só cabeçalhos) | < 2 min                       | Contra Biosphere numa conta de teste  |
+| Sincronização incremental sem alterações                        | < 2 s                         | Nada descarregado além de estado      |
+| Reinício da app                                                 | 0 cabeçalhos re-descarregados | Regressão do erro corrigido no TB 153 |

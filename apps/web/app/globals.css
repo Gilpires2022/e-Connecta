@@ -28,7 +28,11 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
   background: var(--bg);
   color: var(--text);
 }
@@ -878,7 +882,9 @@ textarea {
   color: #fff;
   border: 1px solid transparent;
   cursor: pointer;
-  transition: filter 0.15s, transform 0.05s;
+  transition:
+    filter 0.15s,
+    transform 0.05s;
 }
 
 .btn:hover:not(:disabled) {
@@ -1344,7 +1350,6 @@ textarea {
 .cal-title {
   font-size: 20px;
   margin: 0 0 0 8px;
-
 }
 
 .cal-views {

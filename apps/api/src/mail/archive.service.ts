@@ -66,7 +66,11 @@ function addresses(a: AddressObject | AddressObject[] | undefined): Address[] {
 }
 
 function isInlineImage(a: ParsedMail['attachments'][number]) {
-  return Boolean(a.contentId) && a.contentType.startsWith('image/') && a.contentDisposition !== 'attachment';
+  return (
+    Boolean(a.contentId) &&
+    a.contentType.startsWith('image/') &&
+    a.contentDisposition !== 'attachment'
+  );
 }
 
 @Injectable()
@@ -83,7 +87,13 @@ export class ArchiveService implements OnModuleInit {
 
   onModuleInit() {
     // Prepara o índice em segundo plano, para a primeira pesquisa já ser rápida.
-    setTimeout(() => void this.refresh().catch((e) => this.log.warn(`Índice do arquivo: ${(e as Error).message}`)), 5000);
+    setTimeout(
+      () =>
+        void this.refresh().catch((e) =>
+          this.log.warn(`Índice do arquivo: ${(e as Error).message}`),
+        ),
+      5000,
+    );
   }
 
   /** Estado do arquivo (para o ecrã mostrar "a preparar… 300 de 762"). */
@@ -106,8 +116,13 @@ export class ArchiveService implements OnModuleInit {
   private async loadCache() {
     if (this.loaded) return;
     try {
-      const raw = JSON.parse(await fs.readFile(CACHE_FILE, 'utf8')) as { v: number; root: string; entries: ArchiveEntry[] };
-      if (raw.v === INDEX_VERSION && raw.root === this.root) for (const e of raw.entries) this.entries.set(e.id, e);
+      const raw = JSON.parse(await fs.readFile(CACHE_FILE, 'utf8')) as {
+        v: number;
+        root: string;
+        entries: ArchiveEntry[];
+      };
+      if (raw.v === INDEX_VERSION && raw.root === this.root)
+        for (const e of raw.entries) this.entries.set(e.id, e);
     } catch {
       /* ainda não há índice */
     }
@@ -117,7 +132,10 @@ export class ArchiveService implements OnModuleInit {
   private async saveCache() {
     await fs.mkdir(resolve(CACHE_FILE, '..'), { recursive: true });
     const tmp = `${CACHE_FILE}.tmp`;
-    await fs.writeFile(tmp, JSON.stringify({ v: INDEX_VERSION, root: this.root, entries: [...this.entries.values()] }));
+    await fs.writeFile(
+      tmp,
+      JSON.stringify({ v: INDEX_VERSION, root: this.root, entries: [...this.entries.values()] }),
+    );
     await fs.rename(tmp, CACHE_FILE);
   }
 
@@ -155,7 +173,14 @@ export class ArchiveService implements OnModuleInit {
       files.push(...found.map((path) => ({ path, kind })));
     }
     const seen = new Set<string>();
-    const todo: { path: string; kind: ArchiveKind; rel: string; id: string; size: number; mtime: number }[] = [];
+    const todo: {
+      path: string;
+      kind: ArchiveKind;
+      rel: string;
+      id: string;
+      size: number;
+      mtime: number;
+    }[] = [];
     await mapLimit(files, 16, async (f) => {
       const rel = relative(this.root, f.path);
       const id = createHash('sha1').update(rel.toLowerCase()).digest('hex').slice(0, 24);
@@ -201,7 +226,14 @@ export class ArchiveService implements OnModuleInit {
           messageId: parsed.messageId ?? null,
           hasAttachments: atts.length > 0,
           snippet,
-          head: searchHead({ subject, fromName: from?.name, fromAddress: from?.address, to, cc, snippet }),
+          head: searchHead({
+            subject,
+            fromName: from?.name,
+            fromAddress: from?.address,
+            to,
+            cc,
+            snippet,
+          }),
           body: searchBody(parsed.html || null, parsed.text || null),
           subj: norm(subject),
           files: norm(atts.map((a) => a.filename ?? '').join(' ')),
@@ -229,18 +261,23 @@ export class ArchiveService implements OnModuleInit {
    */
   async allowed(userId: string): Promise<boolean> {
     await this.loadCache();
-    const mine = await this.prisma.emailAccount.findMany({ where: { userId }, select: { address: true } });
+    const mine = await this.prisma.emailAccount.findMany({
+      where: { userId },
+      select: { address: true },
+    });
     if (!mine.length) return false;
     const addrs = new Set(mine.map((a) => a.address.toLowerCase()));
     for (const e of this.entries.values()) {
       if (e.kind === 'enviados' && e.fromAddress && addrs.has(e.fromAddress)) return true;
-      if (e.kind === 'recebidos' && [...e.to, ...e.cc].some((a) => addrs.has(a.address))) return true;
+      if (e.kind === 'recebidos' && [...e.to, ...e.cc].some((a) => addrs.has(a.address)))
+        return true;
     }
     return false;
   }
 
   async check(userId: string) {
-    if (!(await this.allowed(userId))) throw new NotFoundException('Mensagem do arquivo não encontrada.');
+    if (!(await this.allowed(userId)))
+      throw new NotFoundException('Mensagem do arquivo não encontrada.');
   }
 
   private entry(id: string): ArchiveEntry {
@@ -260,7 +297,9 @@ export class ArchiveService implements OnModuleInit {
     try {
       return await simpleParser(await fs.readFile(this.path(e)));
     } catch {
-      throw new NotFoundException('O ficheiro desta mensagem já não está no arquivo (foi movido ou apagado?).');
+      throw new NotFoundException(
+        'O ficheiro desta mensagem já não está no arquivo (foi movido ou apagado?).',
+      );
     }
   }
 
@@ -270,7 +309,10 @@ export class ArchiveService implements OnModuleInit {
     const parsed = await this.parse(e);
     const inline = parsed.attachments
       .filter((a) => isInlineImage(a) && a.size <= MAX_INLINE_BYTES)
-      .map((a) => ({ cid: a.contentId!.replace(/[<>]/g, ''), dataUri: `data:${a.contentType};base64,${a.content.toString('base64')}` }));
+      .map((a) => ({
+        cid: a.contentId!.replace(/[<>]/g, ''),
+        dataUri: `data:${a.contentType};base64,${a.content.toString('base64')}`,
+      }));
     let html: string;
     let remote: { hash: string; url: string }[] = [];
     if (parsed.html) ({ html, remote } = cleanHtml(parsed.html, inline));
@@ -278,14 +320,27 @@ export class ArchiveService implements OnModuleInit {
     // Imagens de fora: só as que o e-Connecta já tinha guardado (nada é pedido ao remetente).
     const have = new Set(
       remote.length
-        ? (await this.prisma.remoteImage.findMany({ where: { urlHash: { in: remote.map((r) => r.hash) } }, select: { urlHash: true } })).map((r) => r.urlHash)
+        ? (
+            await this.prisma.remoteImage.findMany({
+              where: { urlHash: { in: remote.map((r) => r.hash) } },
+              select: { urlHash: true },
+            })
+          ).map((r) => r.urlHash)
         : [],
     );
-    html = html.replace(/<img[^>]*src="__CONNECTA_IMG__\/([0-9a-f]+)"[^>]*>/g, (tag, hash: string) => (have.has(hash) ? tag : ''));
+    html = html.replace(
+      /<img[^>]*src="__CONNECTA_IMG__\/([0-9a-f]+)"[^>]*>/g,
+      (tag, hash: string) => (have.has(hash) ? tag : ''),
+    );
     const attachments: AttachmentInfo[] = parsed.attachments
       .map((a, idx) => ({ a, idx }))
       .filter(({ a }) => !isInlineImage(a))
-      .map(({ a, idx }) => ({ id: String(idx), filename: a.filename || 'anexo', contentType: a.contentType, size: a.size }));
+      .map(({ a, idx }) => ({
+        id: String(idx),
+        filename: a.filename || 'anexo',
+        contentType: a.contentType,
+        size: a.size,
+      }));
     return {
       id: e.id,
       source: 'archive' as const,
@@ -316,9 +371,15 @@ export class ArchiveService implements OnModuleInit {
     await this.loadCache();
     const e = this.entry(id);
     const parsed = await this.parse(e);
-    const files = parsed.attachments.filter((a) => !isInlineImage(a)).map((a) => ({ name: a.filename || 'anexo', data: a.content }));
+    const files = parsed.attachments
+      .filter((a) => !isInlineImage(a))
+      .map((a) => ({ name: a.filename || 'anexo', data: a.content }));
     if (!files.length) throw new NotFoundException('Esta mensagem não tem anexos.');
-    const base = (e.subject || 'anexos').replace(/[\\/:*?"<>|\r\n]/g, '_').trim().slice(0, 80) || 'anexos';
+    const base =
+      (e.subject || 'anexos')
+        .replace(/[\\/:*?"<>|\r\n]/g, '_')
+        .trim()
+        .slice(0, 80) || 'anexos';
     return { name: `Anexos - ${base}.zip`, data: buildZip(files) };
   }
 

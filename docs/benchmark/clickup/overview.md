@@ -1,15 +1,15 @@
 # ClickUp — Visão geral
 
-| Campo | Registo |
-|---|---|
-| **Produto** | ClickUp (Mango Technologies, Inc.), plataforma de gestão de trabalho: tarefas, projetos, vistas, dashboards, docs, chat e IA |
-| **Versão/Data** | App desktop Windows **3.5.402** (manifesto winget publicado a 29/10/2026). A app desktop é um invólucro da plataforma web, que está na geração **ClickUp 4.0** (notas de versão 4.09, 17/10/2026; o 3.0 foi retirado a 27/03/2026). As funções analisadas são as da plataforma 4.0 tal como a 3.5.402 a apresenta. Consultado em 2026-10-29 |
-| **Fonte** | Centro de ajuda oficial (help.clickup.com), página de novidades e notas de versão, documentação da API pública, Termos de Serviço, winget-pkgs, Wikipédia, Capterra. Lista no fim |
-| **Objetivo analisado** | Hierarquia, tarefas, estados, campos, recorrência, dependências, vistas, dashboards, e-mail ligado a tarefas, automações, app desktop e offline (secção 13: "tarefas, dashboards e vistas") |
-| **Fluxos observados** | Ver [user-flows.md](user-flows.md) |
-| **Funcionalidades** | Ver [feature-matrix.md](feature-matrix.md) |
-| **Decisões** | Ver [connecta-decisions.md](connecta-decisions.md) |
-| **Responsável** | Claude (pesquisa documental), revisão por Gilberto |
+| Campo                  | Registo                                                                                                                                                                                                                                                                                                                                     |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Produto**            | ClickUp (Mango Technologies, Inc.), plataforma de gestão de trabalho: tarefas, projetos, vistas, dashboards, docs, chat e IA                                                                                                                                                                                                                |
+| **Versão/Data**        | App desktop Windows **3.5.402** (manifesto winget publicado a 29/10/2026). A app desktop é um invólucro da plataforma web, que está na geração **ClickUp 4.0** (notas de versão 4.09, 17/10/2026; o 3.0 foi retirado a 27/03/2026). As funções analisadas são as da plataforma 4.0 tal como a 3.5.402 a apresenta. Consultado em 2026-10-29 |
+| **Fonte**              | Centro de ajuda oficial (help.clickup.com), página de novidades e notas de versão, documentação da API pública, Termos de Serviço, winget-pkgs, Wikipédia, Capterra. Lista no fim                                                                                                                                                           |
+| **Objetivo analisado** | Hierarquia, tarefas, estados, campos, recorrência, dependências, vistas, dashboards, e-mail ligado a tarefas, automações, app desktop e offline (secção 13: "tarefas, dashboards e vistas")                                                                                                                                                 |
+| **Fluxos observados**  | Ver [user-flows.md](user-flows.md)                                                                                                                                                                                                                                                                                                          |
+| **Funcionalidades**    | Ver [feature-matrix.md](feature-matrix.md)                                                                                                                                                                                                                                                                                                  |
+| **Decisões**           | Ver [connecta-decisions.md](connecta-decisions.md)                                                                                                                                                                                                                                                                                          |
+| **Responsável**        | Claude (pesquisa documental), revisão por Gilberto                                                                                                                                                                                                                                                                                          |
 
 ## Nota sobre a versão 3.5.402
 

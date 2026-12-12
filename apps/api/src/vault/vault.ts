@@ -9,7 +9,9 @@ function key(): Buffer {
   const raw = process.env.CREDENTIALS_ENCRYPTION_KEY ?? '';
   const k = Buffer.from(raw, 'base64');
   if (k.length !== 32) {
-    throw new Error('CREDENTIALS_ENCRYPTION_KEY em falta ou inválida no .env (precisa de 32 bytes em base64).');
+    throw new Error(
+      'CREDENTIALS_ENCRYPTION_KEY em falta ou inválida no .env (precisa de 32 bytes em base64).',
+    );
   }
   return k;
 }
@@ -24,7 +26,8 @@ export function seal(value: unknown): string {
 
 export function open<T>(sealed: string): T {
   const [version, iv, tag, data] = sealed.split('.');
-  if (version !== 'v1' || !iv || !tag || !data) throw new Error('Credenciais com formato desconhecido.');
+  if (version !== 'v1' || !iv || !tag || !data)
+    throw new Error('Credenciais com formato desconhecido.');
   const decipher = createDecipheriv('aes-256-gcm', key(), Buffer.from(iv, 'base64'));
   decipher.setAuthTag(Buffer.from(tag, 'base64'));
   const plain = Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]);

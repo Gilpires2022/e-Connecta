@@ -14,7 +14,8 @@ export async function api<T>(path: string, body?: unknown, method?: string): Pro
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    const msg = typeof data?.message === 'string' ? data.message : 'Algo correu mal. Tente de novo.';
+    const msg =
+      typeof data?.message === 'string' ? data.message : 'Algo correu mal. Tente de novo.';
     const err = new Error(msg) as Error & { status?: number };
     err.status = res.status;
     throw err;

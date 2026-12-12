@@ -26,8 +26,14 @@ export function ImageViewer({
   onClose: () => void;
 }) {
   const img = images[index];
-  const prev = useCallback(() => onIndex((index - 1 + images.length) % images.length), [index, images.length, onIndex]);
-  const next = useCallback(() => onIndex((index + 1) % images.length), [index, images.length, onIndex]);
+  const prev = useCallback(
+    () => onIndex((index - 1 + images.length) % images.length),
+    [index, images.length, onIndex],
+  );
+  const next = useCallback(
+    () => onIndex((index + 1) % images.length),
+    [index, images.length, onIndex],
+  );
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
@@ -45,7 +51,12 @@ export function ImageViewer({
       <div className="viewer-bar" onClick={(e) => e.stopPropagation()}>
         <span className="viewer-name">
           {img.name ?? 'Imagem'}
-          {images.length > 1 && <span className="viewer-count"> · {index + 1} de {images.length}</span>}
+          {images.length > 1 && (
+            <span className="viewer-count">
+              {' '}
+              · {index + 1} de {images.length}
+            </span>
+          )}
         </span>
         <div style={{ display: 'flex', gap: 8 }}>
           {img.download && (
@@ -79,7 +90,12 @@ export function ImageViewer({
         </button>
       )}
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="viewer-img" src={img.src} alt={img.name ?? ''} onClick={(e) => e.stopPropagation()} />
+      <img
+        className="viewer-img"
+        src={img.src}
+        alt={img.name ?? ''}
+        onClick={(e) => e.stopPropagation()}
+      />
       {images.length > 1 && (
         <button
           className="viewer-nav right"

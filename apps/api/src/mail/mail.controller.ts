@@ -35,13 +35,24 @@ function imageType(b: Buffer): string | null {
   if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'image/png';
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
   if (b.subarray(0, 4).toString('ascii') === 'GIF8') return 'image/gif';
-  if (b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp';
+  if (
+    b.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    b.subarray(8, 12).toString('ascii') === 'WEBP'
+  )
+    return 'image/webp';
   if (b[0] === 0x42 && b[1] === 0x4d) return 'image/bmp';
   return null;
 }
 const ACTIONS = new Set(['read', 'unread', 'star', 'unstar', 'archive', 'trash', 'restore']);
 const FOLDER_SET = new Set(['inbox', 'drafts', 'sent', 'archive', 'junk', 'trash']);
-const WHERE_SET = new Set(['', 'connecta', ...FOLDER_SET, 'arquivo', 'arquivo-recebidos', 'arquivo-enviados']);
+const WHERE_SET = new Set([
+  '',
+  'connecta',
+  ...FOLDER_SET,
+  'arquivo',
+  'arquivo-recebidos',
+  'arquivo-enviados',
+]);
 
 function sendDownload(res: Response, name: string, type: string, data: Buffer) {
   const safe = name.replace(/[\r\n"\\]/g, '_');
@@ -67,8 +78,13 @@ export class QuotaController {
 
   @Post(':accountId/clean')
   @HttpCode(200)
-  clean(@Req() req: AuthedRequest, @Param('accountId') accountId: string, @Body() body: { corte?: string }) {
-    if (!body?.corte || !/^\d{4}-\d{2}-\d{2}$/.test(body.corte)) throw new BadRequestException('Falta a data.');
+  clean(
+    @Req() req: AuthedRequest,
+    @Param('accountId') accountId: string,
+    @Body() body: { corte?: string },
+  ) {
+    if (!body?.corte || !/^\d{4}-\d{2}-\d{2}$/.test(body.corte))
+      throw new BadRequestException('Falta a data.');
     return this.quota.clean(req.user.id, accountId, body.corte);
   }
 
@@ -147,7 +163,11 @@ export class MailSearchController {
   /** Abre o anexo no Word/Excel/… deste computador. */
   @Post('archive/messages/:id/attachments/:attId/open')
   @HttpCode(200)
-  async openAttachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string) {
+  async openAttachment(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Param('attId') attId: string,
+  ) {
     await this.archive.check(req.user.id);
     const a = await this.archive.attachment(id, attId);
     await openLocally(a.filename, a.data);
@@ -155,7 +175,12 @@ export class MailSearchController {
   }
 
   @Get('archive/messages/:id/attachments/:attId')
-  async attachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string, @Res() res: Response) {
+  async attachment(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Param('attId') attId: string,
+    @Res() res: Response,
+  ) {
     await this.archive.check(req.user.id);
     const a = await this.archive.attachment(id, attId);
     if (req.query.ver === '1') {
@@ -282,7 +307,11 @@ export class MailController {
   /** Abre o anexo no Word/Excel/… deste computador. */
   @Post('messages/:id/attachments/:attId/open')
   @HttpCode(200)
-  async openAttachment(@Req() req: AuthedRequest, @Param('id') id: string, @Param('attId') attId: string) {
+  async openAttachment(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Param('attId') attId: string,
+  ) {
     const a = await this.mail.attachment(req.user.id, id, attId);
     await openLocally(a.filename, a.data);
     return { ok: true };
@@ -323,14 +352,22 @@ export class MailController {
 
   @Post('messages/:id/reply')
   @HttpCode(200)
-  async reply(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+  async reply(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
     await this.mail.reply(req.user.id, id, body ?? {});
     return { ok: true };
   }
 
   @Post('messages/:id/forward')
   @HttpCode(200)
-  async forward(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+  async forward(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
     await this.mail.forward(req.user.id, id, body ?? {});
     return { ok: true };
   }
@@ -342,7 +379,6 @@ export class MailController {
     await this.mail.act(req.user.id, id, action as 'read');
     return { ok: true };
   }
-
 }
 
 /** Sem AuthGuard: o iframe isolado (sandbox) não envia o cookie de sessão. O hash não é adivinhável sem o URL. */
@@ -379,7 +415,11 @@ export class SignaturesController {
   }
 
   @Put(':id')
-  update(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+  update(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
     return this.sigs.update(req.user.id, id, body ?? {});
   }
 

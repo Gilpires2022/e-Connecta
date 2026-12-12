@@ -97,20 +97,36 @@ export class GraphProvider implements MailProvider {
   }
 
   async fetchBody(id: string): Promise<FetchedBody> {
-    const m = await this.call<GraphMessage>(`/messages/${id}?$select=body,hasAttachments,internetMessageId`, {
-      prefer: 'outlook.body-content-type="html"',
-    });
+    const m = await this.call<GraphMessage>(
+      `/messages/${id}?$select=body,hasAttachments,internetMessageId`,
+      {
+        prefer: 'outlook.body-content-type="html"',
+      },
+    );
     const inline: InlineImage[] = [];
     const attachments: AttachmentInfo[] = [];
     const usesCid = /cid:/i.test(m.body?.content ?? '');
     if (m.hasAttachments || usesCid) {
       // Primeiro só os metadados (rápido). contentId só existe em fileAttachment, por isso vem no pedido individual.
       const atts = await this.call<{
-        value: { id: string; name?: string; contentType?: string; isInline?: boolean; size?: number }[];
-      }>(`/messages/${id}/attachments?$select=id,name,contentType,isInline,size`).catch(() => ({ value: [] }));
+        value: {
+          id: string;
+          name?: string;
+          contentType?: string;
+          isInline?: boolean;
+          size?: number;
+        }[];
+      }>(`/messages/${id}/attachments?$select=id,name,contentType,isInline,size`).catch(() => ({
+        value: [],
+      }));
       for (const a of atts.value) {
         const isImage = (a.contentType ?? '').startsWith('image/');
-        if (usesCid && isImage && (a.isInline || !m.hasAttachments) && (a.size ?? 0) <= MAX_INLINE_BYTES) {
+        if (
+          usesCid &&
+          isImage &&
+          (a.isInline || !m.hasAttachments) &&
+          (a.size ?? 0) <= MAX_INLINE_BYTES
+        ) {
           const full = await this.call<{ contentBytes?: string; contentId?: string }>(
             `/messages/${id}/attachments/${a.id}`,
           ).catch(() => undefined);
@@ -145,7 +161,8 @@ export class GraphProvider implements MailProvider {
     const a = await this.call<{ name?: string; contentType?: string; contentBytes?: string }>(
       `/messages/${id}/attachments/${attId}`,
     );
-    if (!a.contentBytes) throw new Error('Este tipo de anexo (ex.: item do Outlook) ainda não pode ser descarregado.');
+    if (!a.contentBytes)
+      throw new Error('Este tipo de anexo (ex.: item do Outlook) ainda não pode ser descarregado.');
     return {
       filename: a.name || 'anexo',
       contentType: a.contentType ?? 'application/octet-stream',
@@ -165,11 +182,17 @@ export class GraphProvider implements MailProvider {
   }
 
   async archive(id: string) {
-    await this.call(`/messages/${id}/move`, { method: 'POST', body: JSON.stringify({ destinationId: 'archive' }) });
+    await this.call(`/messages/${id}/move`, {
+      method: 'POST',
+      body: JSON.stringify({ destinationId: 'archive' }),
+    });
   }
 
   async restore(id: string) {
-    await this.call(`/messages/${id}/move`, { method: 'POST', body: JSON.stringify({ destinationId: 'inbox' }) });
+    await this.call(`/messages/${id}/move`, {
+      method: 'POST',
+      body: JSON.stringify({ destinationId: 'inbox' }),
+    });
   }
 
   async trash(id: string) {
@@ -189,10 +212,17 @@ export class GraphProvider implements MailProvider {
    */
   async send(mail: MailOptions) {
     const message = this.toMessage(mail);
-    if (!message.toRecipients.length && !message.ccRecipients.length && !message.bccRecipients.length) {
+    if (
+      !message.toRecipients.length &&
+      !message.ccRecipients.length &&
+      !message.bccRecipients.length
+    ) {
       throw new Error('Microsoft: a mensagem não tem destinatários.');
     }
-    await this.call('/sendMail', { method: 'POST', body: JSON.stringify({ message, saveToSentItems: true }) });
+    await this.call('/sendMail', {
+      method: 'POST',
+      body: JSON.stringify({ message, saveToSentItems: true }),
+    });
   }
 
   /** Criar uma mensagem sem a enviar deixa-a na pasta Rascunhos. */
@@ -222,11 +252,17 @@ export class GraphProvider implements MailProvider {
   private toMessage(mail: MailOptions) {
     // O e-Connecta passa sempre listas de { address, name } (ver MailService.deliver).
     const list = (v: MailOptions['to']): Address[] =>
-      ((Array.isArray(v) ? v.flat() : v ? [v] : []) as (string | { address: string; name?: string })[]).map((a) =>
+      (
+        (Array.isArray(v) ? v.flat() : v ? [v] : []) as (
+          string | { address: string; name?: string }
+        )[]
+      ).map((a) =>
         typeof a === 'string' ? { address: a } : { address: a.address, name: a.name || undefined },
       );
     const rcpt = (v: MailOptions['to']) =>
-      list(v).map((a) => ({ emailAddress: { address: a.address, ...(a.name ? { name: a.name } : {}) } }));
+      list(v).map((a) => ({
+        emailAddress: { address: a.address, ...(a.name ? { name: a.name } : {}) },
+      }));
 
     const attachments = (mail.attachments ?? []).map((a) => {
       const content = Buffer.isBuffer(a.content) ? a.content : Buffer.from(String(a.content ?? ''));
@@ -240,7 +276,9 @@ export class GraphProvider implements MailProvider {
     });
     const total = attachments.reduce((n, a) => n + a.contentBytes.length, 0);
     if (total > 3.8 * 1024 * 1024) {
-      throw new Error('Microsoft: a mensagem com anexos passa de 3 MB, o limite atual para o Hotmail. Retire ou reduza anexos.');
+      throw new Error(
+        'Microsoft: a mensagem com anexos passa de 3 MB, o limite atual para o Hotmail. Retire ou reduza anexos.',
+      );
     }
 
     const message = {

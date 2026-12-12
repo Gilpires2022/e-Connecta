@@ -115,9 +115,12 @@ export class GmailProvider implements MailProvider {
     const walk = (p: GmailPart | undefined) => {
       if (!p) return;
       const cid = header(p, 'Content-ID')?.replace(/[<>]/g, '');
-      if (p.mimeType === 'text/html' && p.body?.data && !p.filename) html ??= decode(p.body.data).toString('utf8');
-      else if (p.mimeType === 'text/plain' && p.body?.data && !p.filename) text ??= decode(p.body.data).toString('utf8');
-      else if (cid && p.mimeType?.startsWith('image/')) inlineParts.push({ cid, mime: p.mimeType, part: p });
+      if (p.mimeType === 'text/html' && p.body?.data && !p.filename)
+        html ??= decode(p.body.data).toString('utf8');
+      else if (p.mimeType === 'text/plain' && p.body?.data && !p.filename)
+        text ??= decode(p.body.data).toString('utf8');
+      else if (cid && p.mimeType?.startsWith('image/'))
+        inlineParts.push({ cid, mime: p.mimeType, part: p });
       else if (p.filename && p.partId) {
         // partId é estável; o attachmentId do Gmail muda a cada pedido.
         attachments.push({
@@ -141,7 +144,8 @@ export class GmailProvider implements MailProvider {
         );
         data = att.data;
       }
-      if (data) inline.push({ cid, dataUri: `data:${mime};base64,${decode(data).toString('base64')}` });
+      if (data)
+        inline.push({ cid, dataUri: `data:${mime};base64,${decode(data).toString('base64')}` });
     }
     return {
       html,
@@ -193,7 +197,11 @@ export class GmailProvider implements MailProvider {
     if (!found) throw new Error('Anexo não encontrado.');
     let data = found.body?.data;
     if (!data && found.body?.attachmentId) {
-      data = (await this.call<{ data: string }>(`/messages/${providerId}/attachments/${found.body.attachmentId}`)).data;
+      data = (
+        await this.call<{ data: string }>(
+          `/messages/${providerId}/attachments/${found.body.attachmentId}`,
+        )
+      ).data;
     }
     return {
       filename: found.filename || 'anexo',
@@ -226,15 +234,21 @@ Content-Type: message/rfc822
       Buffer.from(`
 --${boundary}--`),
     ]);
-    const res = await fetch('https://gmail.googleapis.com/upload/gmail/v1/users/me/drafts?uploadType=multipart', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${await this.token()}`,
-        'content-type': `multipart/related; boundary=${boundary}`,
+    const res = await fetch(
+      'https://gmail.googleapis.com/upload/gmail/v1/users/me/drafts?uploadType=multipart',
+      {
+        method: 'POST',
+        headers: {
+          authorization: `Bearer ${await this.token()}`,
+          'content-type': `multipart/related; boundary=${boundary}`,
+        },
+        body,
       },
-      body,
-    });
-    const data = (await res.json().catch(() => ({}))) as { message?: { id?: string }; error?: { message?: string } };
+    );
+    const data = (await res.json().catch(() => ({}))) as {
+      message?: { id?: string };
+      error?: { message?: string };
+    };
     if (!res.ok) throw new Error(`Gmail: ${data.error?.message ?? `erro ${res.status}`}`);
     return data.message?.id ?? '';
   }
@@ -249,9 +263,10 @@ Content-Type: message/rfc822
   async deleteDraft(messageId: string) {
     let pageToken = '';
     for (let page = 0; page < 5; page++) {
-      const list = await this.call<{ drafts?: { id: string; message: { id: string } }[]; nextPageToken?: string }>(
-        `/drafts?maxResults=500${pageToken ? `&pageToken=${pageToken}` : ''}`,
-      );
+      const list = await this.call<{
+        drafts?: { id: string; message: { id: string } }[];
+        nextPageToken?: string;
+      }>(`/drafts?maxResults=500${pageToken ? `&pageToken=${pageToken}` : ''}`);
       const found = list.drafts?.find((d) => d.message.id === messageId);
       if (found) {
         const res = await fetch(`${API}/drafts/${found.id}`, {

@@ -1,4 +1,5 @@
 # Connecta — Documentação Geral do Projeto
+
 **Versão:** 1.2
 **Data:** 14 de outubro de 2026
 **Estado:** Especificação inicial / MVP em planeamento
@@ -36,22 +37,22 @@ O Connecta será criado através de **benchmarking e engenharia reversa de produ
 
 O lançamento inicial será em **web e desktop**.
 
-| Camada | Tecnologia decidida |
-|---|---|
-| Web | Next.js + React + TypeScript |
-| Desktop | Tauri + React + TypeScript |
-| Backend | NestJS + TypeScript |
-| Base de dados | PostgreSQL |
-| Processamento assíncrono | Redis + BullMQ |
-| Tempo real | WebSockets |
-| Pesquisa MVP | PostgreSQL Full-Text Search |
-| Armazenamento de e-mails/anexos | OneDrive via Microsoft Graph |
-| E-mail Google | Gmail API + OAuth 2.0 |
-| E-mail Microsoft | Microsoft Graph + OAuth 2.0 |
-| E-mail IMAP | ImapFlow |
-| Envio SMTP | Nodemailer |
-| Segurança de credenciais | Cifragem + cofre seguro do sistema operativo |
-| Monitorização | Sentry + logs estruturados |
+| Camada                          | Tecnologia decidida                          |
+| ------------------------------- | -------------------------------------------- |
+| Web                             | Next.js + React + TypeScript                 |
+| Desktop                         | Tauri + React + TypeScript                   |
+| Backend                         | NestJS + TypeScript                          |
+| Base de dados                   | PostgreSQL                                   |
+| Processamento assíncrono        | Redis + BullMQ                               |
+| Tempo real                      | WebSockets                                   |
+| Pesquisa MVP                    | PostgreSQL Full-Text Search                  |
+| Armazenamento de e-mails/anexos | OneDrive via Microsoft Graph                 |
+| E-mail Google                   | Gmail API + OAuth 2.0                        |
+| E-mail Microsoft                | Microsoft Graph + OAuth 2.0                  |
+| E-mail IMAP                     | ImapFlow                                     |
+| Envio SMTP                      | Nodemailer                                   |
+| Segurança de credenciais        | Cifragem + cofre seguro do sistema operativo |
+| Monitorização                   | Sentry + logs estruturados                   |
 
 ### Estrutura inicial do repositório
 
@@ -109,28 +110,28 @@ Connecta Definições
 
 ### Proposta de cores por módulo
 
-| Módulo | Cor |
-|---|---|
-| Início | Azul |
-| Mail | Violeta |
-| Tarefas | Turquesa |
-| Projetos | Verde |
-| Calendário | Coral |
-| Contactos | Amarelo |
-| Drive | Azul-petróleo |
+| Módulo     | Cor                    |
+| ---------- | ---------------------- |
+| Início     | Azul                   |
+| Mail       | Violeta                |
+| Tarefas    | Turquesa               |
+| Projetos   | Verde                  |
+| Calendário | Coral                  |
+| Contactos  | Amarelo                |
+| Drive      | Azul-petróleo          |
 | Assistente | Gradiente azul/violeta |
 
 ---
 
 ## 4. Contas de e-mail
 
-| Conta | Tipo | Integração |
-|---|---|---|
-| `gilpires@hotmail.com` | Outlook.com | Microsoft Graph + OAuth 2.0 |
-| `27817@stu.ipbeja.pt` | Microsoft 365 / IPBeja | Microsoft Graph + OAuth 2.0 |
-| `gil.tangará@gmail.com` | Gmail | Gmail API + OAuth 2.0 |
-| `gilberto.pires@grupolampreia.com` | Webmail | IMAP/SMTP SSL/TLS |
-| `gilberto.pires@biosphere.pt` | cPanel/Webmail | IMAP/SMTP SSL/TLS |
+| Conta                              | Tipo                   | Integração                  |
+| ---------------------------------- | ---------------------- | --------------------------- |
+| `gilpires@hotmail.com`             | Outlook.com            | Microsoft Graph + OAuth 2.0 |
+| `27817@stu.ipbeja.pt`              | Microsoft 365 / IPBeja | Microsoft Graph + OAuth 2.0 |
+| `gil.tangará@gmail.com`            | Gmail                  | Gmail API + OAuth 2.0       |
+| `gilberto.pires@grupolampreia.com` | Webmail                | IMAP/SMTP SSL/TLS           |
+| `gilberto.pires@biosphere.pt`      | cPanel/Webmail         | IMAP/SMTP SSL/TLS           |
 
 ### 4.1 Biosphere
 
@@ -222,13 +223,13 @@ Cada conta terá assinatura independente, aplicada automaticamente em:
 
 O utilizador poderá editar ou trocar a assinatura antes do envio.
 
-| Conta | Assinatura |
-|---|---|
-| `gilpires@hotmail.com` | Pessoal |
-| `gil.tangará@gmail.com` | Igual à pessoal |
+| Conta                              | Assinatura                   |
+| ---------------------------------- | ---------------------------- |
+| `gilpires@hotmail.com`             | Pessoal                      |
+| `gil.tangará@gmail.com`            | Igual à pessoal              |
 | `gilberto.pires@grupolampreia.com` | Institucional Grupo Lampreia |
-| `27817@stu.ipbeja.pt` | Mestrado |
-| `gilberto.pires@biosphere.pt` | Pessoal + endereço Biosphere |
+| `27817@stu.ipbeja.pt`              | Mestrado                     |
+| `gilberto.pires@biosphere.pt`      | Pessoal + endereço Biosphere |
 
 ### Pessoal — Hotmail e Gmail
 
@@ -396,16 +397,16 @@ Correio/
 
 ### Formatos suportados
 
-| Formato | Ação inicial |
-|---|---|
-| `.docx` | Pré-visualizar, descarregar e abrir externamente/no Word |
-| `.xlsx` | Pré-visualizar tabelas, descarregar e abrir externamente/no Excel |
+| Formato | Ação inicial                                                                |
+| ------- | --------------------------------------------------------------------------- |
+| `.docx` | Pré-visualizar, descarregar e abrir externamente/no Word                    |
+| `.xlsx` | Pré-visualizar tabelas, descarregar e abrir externamente/no Excel           |
 | `.pptx` | Pré-visualizar diapositivos, descarregar e abrir externamente/no PowerPoint |
-| `.txt` | Ler no Connecta |
-| `.html` | Pré-visualizar em ambiente isolado |
-| `.pdf` | Visualizar no Connecta |
-| `.csv` | Ler em tabela |
-| Imagens | Visualizar, descarregar e associar a tarefas/projetos |
+| `.txt`  | Ler no Connecta                                                             |
+| `.html` | Pré-visualizar em ambiente isolado                                          |
+| `.pdf`  | Visualizar no Connecta                                                      |
+| `.csv`  | Ler em tabela                                                               |
+| Imagens | Visualizar, descarregar e associar a tarefas/projetos                       |
 
 ### Abertura de ficheiros
 
@@ -484,29 +485,29 @@ JPEG, PNG, GIF, WebP, HEIC/HEIF e SVG sanitizado
 
 ### Limites iniciais
 
-| Elemento | Limite |
-|---|---:|
-| Anexo individual | 50 MB |
-| E-mail completo | 75 MB |
-| Pré-visualização automática | 25 MB |
+| Elemento                    | Limite |
+| --------------------------- | -----: |
+| Anexo individual            |  50 MB |
+| E-mail completo             |  75 MB |
+| Pré-visualização automática |  25 MB |
 
 ---
 
 ## 13. Benchmark e referências
 
-| Produto/projeto | Objetivo de análise |
-|---|---|
-| Superhuman | Produtividade de e-mail, velocidade, atalhos, snooze, follow-up e IA |
-| Thunderbird | IMAP/SMTP, certificados, assinaturas, MIME e multi-conta |
-| Mailspring | Desktop, caixa unificada e composição |
-| Roundcube | Gestão IMAP e pastas |
-| Nextcloud Mail | E-mail, calendário e contactos |
-| ClickUp | Tarefas, dashboards e vistas |
-| Plane | Kanban, ciclos e fluxo de projeto |
-| Vikunja | Estrutura simples de tarefas e API |
-| AppFlowy | Espaços, documentos e colaboração |
-| OpenProject | Planeamento, permissões e gestão empresarial |
-| Laravel Ecosystem | Comunicação visual de módulos de um ecossistema |
+| Produto/projeto   | Objetivo de análise                                                  |
+| ----------------- | -------------------------------------------------------------------- |
+| Superhuman        | Produtividade de e-mail, velocidade, atalhos, snooze, follow-up e IA |
+| Thunderbird       | IMAP/SMTP, certificados, assinaturas, MIME e multi-conta             |
+| Mailspring        | Desktop, caixa unificada e composição                                |
+| Roundcube         | Gestão IMAP e pastas                                                 |
+| Nextcloud Mail    | E-mail, calendário e contactos                                       |
+| ClickUp           | Tarefas, dashboards e vistas                                         |
+| Plane             | Kanban, ciclos e fluxo de projeto                                    |
+| Vikunja           | Estrutura simples de tarefas e API                                   |
+| AppFlowy          | Espaços, documentos e colaboração                                    |
+| OpenProject       | Planeamento, permissões e gestão empresarial                         |
+| Laravel Ecosystem | Comunicação visual de módulos de um ecossistema                      |
 
 Para cada benchmark:
 

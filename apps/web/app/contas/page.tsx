@@ -98,7 +98,12 @@ function Contas() {
   }
 
   async function remove(a: Account) {
-    if (!window.confirm(`Desligar ${a.address} do e-Connecta? (A conta de e-mail em si não é apagada.)`)) return;
+    if (
+      !window.confirm(
+        `Desligar ${a.address} do e-Connecta? (A conta de e-mail em si não é apagada.)`,
+      )
+    )
+      return;
     await api(`/accounts/${a.id}`, undefined, 'DELETE').catch((e) =>
       setNotice({ kind: 'error', text: (e as Error).message }),
     );
@@ -113,7 +118,8 @@ function Contas() {
     <>
       <h1>Contas de e-mail</h1>
       <p className="lead">
-        Ligue aqui as suas contas. As palavras-passe e autorizações ficam cifradas no seu computador.
+        Ligue aqui as suas contas. As palavras-passe e autorizações ficam cifradas no seu
+        computador.
       </p>
       {notice && <div className={notice.kind === 'ok' ? 'success' : 'error'}>{notice.text}</div>}
 
@@ -149,7 +155,11 @@ function Contas() {
                         Ligar de novo
                       </a>
                     )}
-                    <button className="secondary" disabled={busyId === a.id} onClick={() => test(a.id)}>
+                    <button
+                      className="secondary"
+                      disabled={busyId === a.id}
+                      onClick={() => test(a.id)}
+                    >
                       {busyId === a.id ? 'A testar…' : 'Testar'}
                     </button>
                     <button className="secondary" onClick={() => remove(a)}>
@@ -288,9 +298,19 @@ function ImapForm({
       <details>
         <summary className="muted small">Servidores (já preenchidos)</summary>
         <label htmlFor="imap-host">Servidor IMAP (porta 993, SSL/TLS)</label>
-        <input id="imap-host" value={imapHost} onChange={(e) => setImapHost(e.target.value)} required />
+        <input
+          id="imap-host"
+          value={imapHost}
+          onChange={(e) => setImapHost(e.target.value)}
+          required
+        />
         <label htmlFor="smtp-host">Servidor SMTP</label>
-        <input id="smtp-host" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} required />
+        <input
+          id="smtp-host"
+          value={smtpHost}
+          onChange={(e) => setSmtpHost(e.target.value)}
+          required
+        />
         <label htmlFor="smtp-port">Porta SMTP</label>
         <select id="smtp-port" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)}>
           <option value="465">465 (SSL/TLS)</option>

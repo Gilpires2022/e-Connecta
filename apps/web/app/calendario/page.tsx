@@ -95,7 +95,11 @@ function startOfWeek(d: Date) {
   return addDays(x, -((x.getDay() + 6) % 7));
 }
 function sameDay(a: Date, b: Date) {
-  return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  return (
+    a.getFullYear() === b.getFullYear() &&
+    a.getMonth() === b.getMonth() &&
+    a.getDate() === b.getDate()
+  );
 }
 function ymd(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -202,7 +206,11 @@ function Calendario() {
 
   useEffect(() => {
     api<{ accounts: CalAccount[] }>('/accounts')
-      .then((r) => setCalAccounts(r.accounts.filter((a) => a.provider === 'google' || a.provider === 'microsoft')))
+      .then((r) =>
+        setCalAccounts(
+          r.accounts.filter((a) => a.provider === 'google' || a.provider === 'microsoft'),
+        ),
+      )
       .catch(() => undefined);
   }, []);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -212,7 +220,12 @@ function Calendario() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ items: Item[]; overdue: Item[]; external: ExternalEvent[]; warnings: CalWarning[] }>(
+      const r = await api<{
+        items: Item[];
+        overdue: Item[];
+        external: ExternalEvent[];
+        warnings: CalWarning[];
+      }>(
         `/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
       );
       const external: Item[] = (r.external ?? []).map((e) => ({
@@ -272,7 +285,9 @@ function Calendario() {
 
   async function toggleDone(it: Item) {
     setItems((l) => l.map((x) => (x.id === it.id ? { ...x, done: !x.done } : x)));
-    await api(`/calendar/${it.id}`, { done: !it.done }, 'PUT').catch((e) => toast((e as Error).message, false));
+    await api(`/calendar/${it.id}`, { done: !it.done }, 'PUT').catch((e) =>
+      toast((e as Error).message, false),
+    );
     toast(it.done ? 'Tarefa reaberta.' : 'Tarefa concluída. ✓');
     void load();
   }
@@ -297,7 +312,10 @@ function Calendario() {
       )}
       <div className="cal-head">
         <div className="cal-nav">
-          <button className="btn btn-reply" onClick={() => setDraft(draftFor(cursor > today ? cursor : today))}>
+          <button
+            className="btn btn-reply"
+            onClick={() => setDraft(draftFor(cursor > today ? cursor : today))}
+          >
             ＋ Novo
           </button>
           <button className="btn btn-back" onClick={() => setCursor(today)}>
@@ -313,7 +331,11 @@ function Calendario() {
         </div>
         <div className="cal-views">
           {(['mes', 'semana', 'agenda'] as View[]).map((v) => (
-            <button key={v} className={`chip ${view === v ? 'active' : ''}`} onClick={() => setView(v)}>
+            <button
+              key={v}
+              className={`chip ${view === v ? 'active' : ''}`}
+              onClick={() => setView(v)}
+            >
               {v === 'mes' ? 'Mês' : v === 'semana' ? 'Semana' : 'Lista'}
             </button>
           ))}
@@ -338,11 +360,18 @@ function Calendario() {
           <strong>⚠ Tarefas atrasadas:</strong>
           {overdue.map((it) => (
             <span key={it.id} className="cal-overdue-item">
-              <input type="checkbox" checked={it.done} onChange={() => toggleDone(it)} aria-label="Concluída" />
+              <input
+                type="checkbox"
+                checked={it.done}
+                onChange={() => toggleDone(it)}
+                aria-label="Concluída"
+              />
               <button className="linklike" onClick={() => setDraft(draftFromItem(it))}>
                 {it.title}
               </button>
-              <span className="muted small">({new Date(it.start).toLocaleDateString('pt-PT')})</span>
+              <span className="muted small">
+                ({new Date(it.start).toLocaleDateString('pt-PT')})
+              </span>
             </span>
           ))}
         </div>
@@ -366,7 +395,12 @@ function Calendario() {
               >
                 <div className="cal-daynum">{d.getDate()}</div>
                 {list.slice(0, 3).map((it) => (
-                  <ItemChip key={it.id} it={it} onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
+                  <ItemChip
+                    key={it.id}
+                    it={it}
+                    onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))}
+                    onToggle={() => toggleDone(it)}
+                  />
                 ))}
                 {list.length > 3 && (
                   <button
@@ -396,7 +430,13 @@ function Calendario() {
                   {WEEKDAYS[i]} <strong>{d.getDate()}</strong>
                 </div>
                 {list.map((it) => (
-                  <ItemChip key={it.id} it={it} big onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
+                  <ItemChip
+                    key={it.id}
+                    it={it}
+                    big
+                    onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))}
+                    onToggle={() => toggleDone(it)}
+                  />
                 ))}
                 <button className="cal-add" onClick={() => setDraft(draftFor(d))}>
                   ＋
@@ -415,11 +455,25 @@ function Calendario() {
             .map((d) => (
               <div key={ymd(d)} className="cal-agenda-day">
                 <div className="cal-agenda-date">
-                  {d.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}
-                  {sameDay(d, today) && <span className="count" style={{ marginLeft: 8 }}>Hoje</span>}
+                  {d.toLocaleDateString('pt-PT', {
+                    weekday: 'long',
+                    day: 'numeric',
+                    month: 'long',
+                  })}
+                  {sameDay(d, today) && (
+                    <span className="count" style={{ marginLeft: 8 }}>
+                      Hoje
+                    </span>
+                  )}
                 </div>
                 {(byDay.get(ymd(d)) ?? []).map((it) => (
-                  <ItemChip key={it.id} it={it} big onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))} onToggle={() => toggleDone(it)} />
+                  <ItemChip
+                    key={it.id}
+                    it={it}
+                    big
+                    onOpen={() => (it.source ? setExt(it) : setDraft(draftFromItem(it)))}
+                    onToggle={() => toggleDone(it)}
+                  />
                 ))}
               </div>
             ))}
@@ -444,7 +498,17 @@ function Calendario() {
   );
 }
 
-function ItemChip({ it, big, onOpen, onToggle }: { it: Item; big?: boolean; onOpen: () => void; onToggle: () => void }) {
+function ItemChip({
+  it,
+  big,
+  onOpen,
+  onToggle,
+}: {
+  it: Item;
+  big?: boolean;
+  onOpen: () => void;
+  onToggle: () => void;
+}) {
   const s = new Date(it.start);
   return (
     <div
@@ -471,7 +535,9 @@ function ItemChip({ it, big, onOpen, onToggle }: { it: Item; big?: boolean; onOp
       </span>
       {big && it.location && <span className="muted small"> · 📍 {it.location}</span>}
       {big && it.emailMessageId && <span className="muted small"> · ✉ e-mail</span>}
-      {big && it.source && <span className="muted small"> · {CAL_LABEL[it.source.address] ?? it.source.address}</span>}
+      {big && it.source && (
+        <span className="muted small"> · {CAL_LABEL[it.source.address] ?? it.source.address}</span>
+      )}
       {it.externalAccountId && <span title="Também guardado no calendário da conta"> ⇄</span>}
     </div>
   );
@@ -527,7 +593,11 @@ function ItemModal({
         : await api<{ syncError?: string | null }>('/calendar', body);
       if (saved.syncError) onError(saved.syncError);
       // Para os lembretes aparecerem também como notificação do Windows.
-      if (d.reminderMinutes !== null && 'Notification' in window && Notification.permission === 'default') {
+      if (
+        d.reminderMinutes !== null &&
+        'Notification' in window &&
+        Notification.permission === 'default'
+      ) {
         void Notification.requestPermission();
       }
       onSaved(d.id ? 'Alterações guardadas.' : isTask ? 'Tarefa criada.' : 'Compromisso marcado.');
@@ -552,7 +622,9 @@ function ItemModal({
     <div className="modal-back" onClick={onClose}>
       <form className="modal" onSubmit={save} onClick={(e) => e.stopPropagation()}>
         <div className="composer-head">
-          <strong>{d.id ? 'Editar' : 'Novo'} {isTask ? 'tarefa' : 'compromisso'}</strong>
+          <strong>
+            {d.id ? 'Editar' : 'Novo'} {isTask ? 'tarefa' : 'compromisso'}
+          </strong>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="submit" className="btn btn-send" disabled={busy}>
               {busy ? 'A guardar…' : '✓ Guardar'}
@@ -564,37 +636,71 @@ function ItemModal({
         </div>
 
         <div className="cal-kind">
-          <button type="button" className={`chip ${!isTask ? 'active' : ''}`} onClick={() => set('kind', 'event')}>
+          <button
+            type="button"
+            className={`chip ${!isTask ? 'active' : ''}`}
+            onClick={() => set('kind', 'event')}
+          >
             📅 Compromisso
           </button>
-          <button type="button" className={`chip ${isTask ? 'active' : ''}`} onClick={() => set('kind', 'task')}>
+          <button
+            type="button"
+            className={`chip ${isTask ? 'active' : ''}`}
+            onClick={() => set('kind', 'task')}
+          >
             ☑ Tarefa
           </button>
         </div>
 
         <label htmlFor="cal-title">Título</label>
-        <input id="cal-title" value={d.title} onChange={(e) => set('title', e.target.value)} required autoFocus />
+        <input
+          id="cal-title"
+          value={d.title}
+          onChange={(e) => set('title', e.target.value)}
+          required
+          autoFocus
+        />
 
         <div className="cal-row">
           <div>
             <label htmlFor="cal-date">{isTask ? 'Prazo' : 'Data'}</label>
-            <input id="cal-date" type="date" value={d.date} onChange={(e) => set('date', e.target.value)} required />
+            <input
+              id="cal-date"
+              type="date"
+              value={d.date}
+              onChange={(e) => set('date', e.target.value)}
+              required
+            />
           </div>
           {!d.allDay && (
             <div>
               <label htmlFor="cal-start">{isTask ? 'Hora' : 'Início'}</label>
-              <input id="cal-start" type="time" value={d.startTime} onChange={(e) => set('startTime', e.target.value)} />
+              <input
+                id="cal-start"
+                type="time"
+                value={d.startTime}
+                onChange={(e) => set('startTime', e.target.value)}
+              />
             </div>
           )}
           {!d.allDay && !isTask && (
             <div>
               <label htmlFor="cal-end">Fim</label>
-              <input id="cal-end" type="time" value={d.endTime} onChange={(e) => set('endTime', e.target.value)} />
+              <input
+                id="cal-end"
+                type="time"
+                value={d.endTime}
+                onChange={(e) => set('endTime', e.target.value)}
+              />
             </div>
           )}
         </div>
         <label className="check" style={{ marginTop: 10 }}>
-          <input type="checkbox" checked={d.allDay} onChange={(e) => set('allDay', e.target.checked)} />
+          <input
+            type="checkbox"
+            checked={d.allDay}
+            onChange={(e) => set('allDay', e.target.checked)}
+          />
           {isTask ? 'Sem hora (só o dia)' : 'Dia inteiro'}
         </label>
 
@@ -615,7 +721,12 @@ function ItemModal({
         {!isTask && (
           <>
             <label htmlFor="cal-loc">Local</label>
-            <input id="cal-loc" value={d.location} onChange={(e) => set('location', e.target.value)} placeholder="(opcional)" />
+            <input
+              id="cal-loc"
+              value={d.location}
+              onChange={(e) => set('location', e.target.value)}
+              placeholder="(opcional)"
+            />
           </>
         )}
 
@@ -623,7 +734,11 @@ function ItemModal({
           {isTask && (
             <div>
               <label htmlFor="cal-prio">Prioridade</label>
-              <select id="cal-prio" value={d.priority} onChange={(e) => set('priority', Number(e.target.value))}>
+              <select
+                id="cal-prio"
+                value={d.priority}
+                onChange={(e) => set('priority', Number(e.target.value))}
+              >
                 {PRIORITY.map((p, i) => (
                   <option key={p} value={i}>
                     {p}
@@ -637,7 +752,9 @@ function ItemModal({
             <select
               id="cal-rem"
               value={d.reminderMinutes === null ? '' : String(d.reminderMinutes)}
-              onChange={(e) => set('reminderMinutes', e.target.value === '' ? null : Number(e.target.value))}
+              onChange={(e) =>
+                set('reminderMinutes', e.target.value === '' ? null : Number(e.target.value))
+              }
             >
               {REMINDERS.map((r) => (
                 <option key={r.label} value={r.value === null ? '' : String(r.value)}>
@@ -649,18 +766,30 @@ function ItemModal({
         </div>
 
         <label htmlFor="cal-notes">Notas</label>
-        <textarea id="cal-notes" rows={3} value={d.notes} onChange={(e) => set('notes', e.target.value)} />
+        <textarea
+          id="cal-notes"
+          rows={3}
+          value={d.notes}
+          onChange={(e) => set('notes', e.target.value)}
+        />
 
         {isTask && d.id && (
           <label className="check" style={{ marginTop: 10 }}>
-            <input type="checkbox" checked={d.done} onChange={(e) => set('done', e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={d.done}
+              onChange={(e) => set('done', e.target.checked)}
+            />
             Tarefa concluída
           </label>
         )}
 
         {d.emailMessageId && (
           <p className="muted small" style={{ marginTop: 10 }}>
-            ✉ Ligado ao e-mail: <Link href={`/caixa?abrir=${d.emailMessageId}`}>{d.emailSubject || 'abrir e-mail'}</Link>
+            ✉ Ligado ao e-mail:{' '}
+            <Link href={`/caixa?abrir=${d.emailMessageId}`}>
+              {d.emailSubject || 'abrir e-mail'}
+            </Link>
           </p>
         )}
 
@@ -692,12 +821,23 @@ function ExternalModal({ it, onClose }: { it: Item; onClose: () => void }) {
         </div>
         <p>
           {it.allDay
-            ? s.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+            ? s.toLocaleDateString('pt-PT', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric',
+              })
             : `${s.toLocaleString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}${e ? ` – ${hm(e)}` : ''}`}
         </p>
         {it.location && <p>📍 {it.location}</p>}
-        {it.notes && <p className="muted" style={{ whiteSpace: 'pre-wrap' }}>{it.notes}</p>}
-        <p className="muted small">Vem do calendário {CAL_LABEL[src.address] ?? src.address}. Para o alterar, abra-o lá.</p>
+        {it.notes && (
+          <p className="muted" style={{ whiteSpace: 'pre-wrap' }}>
+            {it.notes}
+          </p>
+        )}
+        <p className="muted small">
+          Vem do calendário {CAL_LABEL[src.address] ?? src.address}. Para o alterar, abra-o lá.
+        </p>
         {src.webLink && (
           <a className="btn btn-reply" href={src.webLink} target="_blank" rel="noopener noreferrer">
             Abrir no {src.provider === 'google' ? 'Google Calendar' : 'Outlook'}

@@ -80,7 +80,11 @@ function when(iso: string) {
     return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
   }
   const sameYear = d.getFullYear() === now.getFullYear();
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+  return d.toLocaleDateString('pt-PT', {
+    day: 'numeric',
+    month: 'short',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
 }
 
 function fmtAddr(a: Address) {
@@ -102,7 +106,9 @@ function Caixa() {
   /** Painel "Procurar mensagem" aberto (com o texto inicial). */
   const [finder, setFinder] = useState<{ q: string } | null>(null);
   /** Mensagem do arquivo do OneDrive aberta. */
-  const [archiveSel, setArchiveSel] = useState<{ id: string; accountId: string | null } | null>(null);
+  const [archiveSel, setArchiveSel] = useState<{ id: string; accountId: string | null } | null>(
+    null,
+  );
   const [selected, setSelected] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [composing, setComposing] = useState(false);
@@ -129,9 +135,11 @@ function Caixa() {
     if (filter === 'unread') p.set('unread', '1');
     if (filter === 'starred') p.set('starred', '1');
     try {
-      const r = await api<{ messages: Item[]; accounts: AccountInfo[]; folders: Record<string, number> }>(
-        `/mail/inbox?${p.toString()}`,
-      );
+      const r = await api<{
+        messages: Item[];
+        accounts: AccountInfo[];
+        folders: Record<string, number>;
+      }>(`/mail/inbox?${p.toString()}`);
       setItems(r.messages);
       setAccounts(r.accounts);
       setFolderCounts(r.folders ?? {});
@@ -172,7 +180,9 @@ function Caixa() {
 
   function patch(id: string, change: Partial<Item> | null) {
     setItems((list) =>
-      change === null ? list.filter((i) => i.id !== id) : list.map((i) => (i.id === id ? { ...i, ...change } : i)),
+      change === null
+        ? list.filter((i) => i.id !== id)
+        : list.map((i) => (i.id === id ? { ...i, ...change } : i)),
     );
   }
 
@@ -195,11 +205,19 @@ function Caixa() {
   }
 
   /** Ações rápidas diretamente na lista (sem abrir a mensagem). */
-  async function rowAction(m: Item, action: 'trash' | 'restore' | 'star' | 'unstar' | 'read' | 'unread') {
+  async function rowAction(
+    m: Item,
+    action: 'trash' | 'restore' | 'star' | 'unstar' | 'read' | 'unread',
+  ) {
     const removes = action === 'trash' || action === 'restore';
     if (removes) removeAndAdvance(m.id);
     else
-      patch(m.id, action === 'star' || action === 'unstar' ? { isStarred: action === 'star' } : { isRead: action === 'read' });
+      patch(
+        m.id,
+        action === 'star' || action === 'unstar'
+          ? { isStarred: action === 'star' }
+          : { isRead: action === 'read' },
+      );
     try {
       await api(`/mail/messages/${m.id}/${action}`, {});
       const done: Record<string, string> = {
@@ -313,7 +331,12 @@ function Caixa() {
     function key(e: KeyboardEvent) {
       if (!checked.size || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'c') return;
       const t = e.target as HTMLElement | null;
-      if (t && (t.closest('input, textarea, select, [contenteditable="true"]') || window.getSelection()?.toString())) return;
+      if (
+        t &&
+        (t.closest('input, textarea, select, [contenteditable="true"]') ||
+          window.getSelection()?.toString())
+      )
+        return;
       e.preventDefault();
       copyChecked();
     }
@@ -327,16 +350,16 @@ function Caixa() {
   return (
     <div className="mail">
       {(notice || error) && (
-        <div className={`toast ${error ? "toast-error" : ""}`} role="status" onClick={() => setError(null)}>
+        <div
+          className={`toast ${error ? 'toast-error' : ''}`}
+          role="status"
+          onClick={() => setError(null)}
+        >
           {error ?? notice}
         </div>
       )}
       <aside className="mail-side">
-        <button
-          className="small-primary"
-          style={{ width: '100%' }}
-          onClick={() => newMessage()}
-        >
+        <button className="small-primary" style={{ width: '100%' }} onClick={() => newMessage()}>
           ✎ Escrever
         </button>
         <QuotaAlerts />
@@ -347,14 +370,25 @@ function Caixa() {
         >
           🔍 Procurar mensagem
         </button>
-        <button className="secondary" style={{ width: '100%', marginTop: 8 }} onClick={sync} disabled={syncing}>
+        <button
+          className="secondary"
+          style={{ width: '100%', marginTop: 8 }}
+          onClick={sync}
+          disabled={syncing}
+        >
           {syncing ? 'A atualizar…' : '↻ Atualizar'}
         </button>
         <nav className="mail-accounts">
           {(Object.keys(FOLDER_LABEL) as Folder[]).map((f) => (
-            <button key={f} className={`side-item ${folder === f ? 'active' : ''}`} onClick={() => chooseFolder(f)}>
+            <button
+              key={f}
+              className={`side-item ${folder === f ? 'active' : ''}`}
+              onClick={() => chooseFolder(f)}
+            >
               <span>{FOLDER_LABEL[f]}</span>
-              {f !== 'sent' && (folderCounts[f] ?? 0) > 0 && <span className="count">{folderCounts[f]}</span>}
+              {f !== 'sent' && (folderCounts[f] ?? 0) > 0 && (
+                <span className="count">{folderCounts[f]}</span>
+              )}
             </button>
           ))}
         </nav>
@@ -391,21 +425,29 @@ function Caixa() {
         </nav>
         <div className="mail-filters">
           {(['all', 'unread', 'starred'] as const).map((f) => (
-            <button key={f} className={`chip ${filter === f ? 'active' : ''}`} onClick={() => setFilter(f)}>
+            <button
+              key={f}
+              className={`chip ${filter === f ? 'active' : ''}`}
+              onClick={() => setFilter(f)}
+            >
               {f === 'all' ? 'Todas' : f === 'unread' ? 'Não lidas' : '🚩 Com bandeira'}
             </button>
           ))}
         </div>
       </aside>
 
-      <section className={`mail-list ${selected || archiveSel ? 'has-selection' : ''} ${finder ? 'finding' : ''}`}>
+      <section
+        className={`mail-list ${selected || archiveSel ? 'has-selection' : ''} ${finder ? 'finding' : ''}`}
+      >
         {finder ? (
           <Finder
             initial={{ ...EMPTY_FILTERS, q: finder.q }}
             accounts={accounts}
             colors={colors}
             accountLabel={label}
-            selectedKey={archiveSel ? `archive:${archiveSel.id}` : selected ? `connecta:${selected}` : null}
+            selectedKey={
+              archiveSel ? `archive:${archiveSel.id}` : selected ? `connecta:${selected}` : null
+            }
             onOpen={openFound}
             onClose={() => {
               setFinder(null);
@@ -414,161 +456,166 @@ function Caixa() {
           />
         ) : (
           <>
-        <form
-          className="mail-search"
-          onSubmit={(e) => {
-            e.preventDefault();
-            openFinder(q.trim());
-            setQ('');
-          }}
-        >
-          <div className="search-row">
-            <input
-              placeholder="Procurar mensagem (texto, pessoa, assunto)…"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-            <button type="submit" className="btn btn-reply" aria-label="Procurar">
-              🔍
-            </button>
-          </div>
-        </form>
-
-        {broken.map((a) => (
-          <div key={a.id} className="error small">
-            {label(a.address)}: {a.lastError}
-            {a.provider !== 'imap' && /expired|revoked|invalid_grant|autoriza/i.test(a.lastError ?? '') && (
-              <>
-                {' '}
-                <a href={`/api/accounts/connect/${a.provider}`}>
-                  <strong>Clique aqui para ligar de novo</strong>
-                </a>
-              </>
-            )}
-          </div>
-        ))}
-        {checked.size > 0 && (
-          <div className="bulk-bar">
-            <label className="bulk-count">
-              <input
-                type="checkbox"
-                checked={checked.size === items.length}
-                onChange={(e) => setChecked(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())}
-                aria-label="Assinalar todas"
-              />
-              {checked.size === 1 ? '1 selecionada' : `${checked.size} selecionadas`}
-            </label>
-            <button
-              className="btn btn-forward"
-              disabled={bulkBusy}
-              title="Abre uma mensagem nova com estes e-mails como anexos"
-              onClick={() => void forwardAsAttachments()}
-            >
-              {bulkBusy ? 'A preparar…' : '📎 Reencaminhar como anexos'}
-            </button>
-            <button
-              className="btn btn-archive"
-              title="Copiar (Ctrl+C); depois cole numa mensagem nova com Ctrl+V"
-              onClick={copyChecked}
-            >
-              ⧉ Copiar
-            </button>
-            <button className="btn btn-back" onClick={() => setChecked(new Set())}>
-              ✕ Limpar
-            </button>
-          </div>
-        )}
-        {!loaded && <p className="muted pad">A carregar…</p>}
-        {loaded && items.length === 0 && (
-          <p className="muted pad">
-            {accounts.length && !accounts.some((a) => a.lastSyncAt)
-              ? 'A primeira sincronização ainda está a decorrer. Clique em Atualizar daqui a pouco.'
-              : 'Nada por aqui.'}
-          </p>
-        )}
-        <ul>
-          {items.map((m) => (
-            <li
-              key={m.id}
-              className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''} ${checked.has(m.id) ? 'checked' : ''}`}
-              onClick={(e) => {
-                // Ctrl+clique ou Shift+clique: assinala várias, sem abrir.
-                if (e.ctrlKey || e.metaKey || e.shiftKey) {
-                  e.preventDefault();
-                  toggleCheck(m.id, e.shiftKey);
-                  return;
-                }
-                setSelected(m.id);
-                setComposing(false);
+            <form
+              className="mail-search"
+              onSubmit={(e) => {
+                e.preventDefault();
+                openFinder(q.trim());
+                setQ('');
               }}
             >
-              <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
-              <label className="row-check" title="Selecionar" onClick={(e) => e.stopPropagation()}>
+              <div className="search-row">
                 <input
-                  type="checkbox"
-                  checked={checked.has(m.id)}
-                  onChange={(e) => toggleCheck(m.id, (e.nativeEvent as MouseEvent).shiftKey)}
-                  aria-label={`Selecionar ${m.subject || 'mensagem'}`}
+                  placeholder="Procurar mensagem (texto, pessoa, assunto)…"
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
                 />
-              </label>
-              <div className="mail-row-main">
-                <div className="mail-row-top">
-                  <span className="from">
-                    {m.folder === 'sent' || m.folder === 'drafts'
-                      ? `Para: ${m.toFirst ?? '—'}`
-                      : m.fromName || m.fromAddress || '(sem remetente)'}
-                  </span>
-                  <span className="date">{when(m.receivedAt)}</span>
-                </div>
-                <div className="subject">
-                  {m.isStarred && <span title="Com bandeira">🚩 </span>}
-                  {m.hasAttachments && <span title="Tem anexos">📎 </span>}
-                  {m.subject || '(sem assunto)'}
-                </div>
-                <div className="snippet">
-                  {m.snippet}
-                </div>
+                <button type="submit" className="btn btn-reply" aria-label="Procurar">
+                  🔍
+                </button>
               </div>
-              <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+            </form>
+
+            {broken.map((a) => (
+              <div key={a.id} className="error small">
+                {label(a.address)}: {a.lastError}
+                {a.provider !== 'imap' &&
+                  /expired|revoked|invalid_grant|autoriza/i.test(a.lastError ?? '') && (
+                    <>
+                      {' '}
+                      <a href={`/api/accounts/connect/${a.provider}`}>
+                        <strong>Clique aqui para ligar de novo</strong>
+                      </a>
+                    </>
+                  )}
+              </div>
+            ))}
+            {checked.size > 0 && (
+              <div className="bulk-bar">
+                <label className="bulk-count">
+                  <input
+                    type="checkbox"
+                    checked={checked.size === items.length}
+                    onChange={(e) =>
+                      setChecked(e.target.checked ? new Set(items.map((i) => i.id)) : new Set())
+                    }
+                    aria-label="Assinalar todas"
+                  />
+                  {checked.size === 1 ? '1 selecionada' : `${checked.size} selecionadas`}
+                </label>
                 <button
-                  className={`row-btn ${m.isStarred ? 'on' : ''}`}
-                  title={m.isStarred ? 'Tirar a bandeira' : 'Pôr bandeira vermelha'}
-                  aria-label="Bandeira"
-                  onClick={() => void rowAction(m, m.isStarred ? 'unstar' : 'star')}
+                  className="btn btn-forward"
+                  disabled={bulkBusy}
+                  title="Abre uma mensagem nova com estes e-mails como anexos"
+                  onClick={() => void forwardAsAttachments()}
                 >
-                  {m.isStarred ? '🚩' : '⚐'}
+                  {bulkBusy ? 'A preparar…' : '📎 Reencaminhar como anexos'}
                 </button>
                 <button
-                  className="row-btn"
-                  title={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
-                  aria-label={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
-                  onClick={() => void rowAction(m, m.isRead ? 'unread' : 'read')}
+                  className="btn btn-archive"
+                  title="Copiar (Ctrl+C); depois cole numa mensagem nova com Ctrl+V"
+                  onClick={copyChecked}
                 >
-                  {m.isRead ? '✉' : '📖'}
+                  ⧉ Copiar
                 </button>
-                {m.folder === 'junk' || m.folder === 'trash' ? (
-                  <button
-                    className="row-btn"
-                    title="Devolver à caixa de entrada"
-                    aria-label="Restaurar"
-                    onClick={() => void rowAction(m, 'restore')}
-                  >
-                    ↩
-                  </button>
-                ) : (
-                  <button
-                    className="row-btn row-trash"
-                    title="Apagar (mover para Eliminados)"
-                    aria-label={`Apagar ${m.subject}`}
-                    onClick={() => void rowAction(m, 'trash')}
-                  >
-                    🗑
-                  </button>
-                )}
+                <button className="btn btn-back" onClick={() => setChecked(new Set())}>
+                  ✕ Limpar
+                </button>
               </div>
-            </li>
-          ))}
-        </ul>
+            )}
+            {!loaded && <p className="muted pad">A carregar…</p>}
+            {loaded && items.length === 0 && (
+              <p className="muted pad">
+                {accounts.length && !accounts.some((a) => a.lastSyncAt)
+                  ? 'A primeira sincronização ainda está a decorrer. Clique em Atualizar daqui a pouco.'
+                  : 'Nada por aqui.'}
+              </p>
+            )}
+            <ul>
+              {items.map((m) => (
+                <li
+                  key={m.id}
+                  className={`mail-row ${m.isRead ? '' : 'unread'} ${selected === m.id ? 'selected' : ''} ${checked.has(m.id) ? 'checked' : ''}`}
+                  onClick={(e) => {
+                    // Ctrl+clique ou Shift+clique: assinala várias, sem abrir.
+                    if (e.ctrlKey || e.metaKey || e.shiftKey) {
+                      e.preventDefault();
+                      toggleCheck(m.id, e.shiftKey);
+                      return;
+                    }
+                    setSelected(m.id);
+                    setComposing(false);
+                  }}
+                >
+                  <span className="acc-bar" style={{ background: colors.get(m.accountId) }} />
+                  <label
+                    className="row-check"
+                    title="Selecionar"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked.has(m.id)}
+                      onChange={(e) => toggleCheck(m.id, (e.nativeEvent as MouseEvent).shiftKey)}
+                      aria-label={`Selecionar ${m.subject || 'mensagem'}`}
+                    />
+                  </label>
+                  <div className="mail-row-main">
+                    <div className="mail-row-top">
+                      <span className="from">
+                        {m.folder === 'sent' || m.folder === 'drafts'
+                          ? `Para: ${m.toFirst ?? '—'}`
+                          : m.fromName || m.fromAddress || '(sem remetente)'}
+                      </span>
+                      <span className="date">{when(m.receivedAt)}</span>
+                    </div>
+                    <div className="subject">
+                      {m.isStarred && <span title="Com bandeira">🚩 </span>}
+                      {m.hasAttachments && <span title="Tem anexos">📎 </span>}
+                      {m.subject || '(sem assunto)'}
+                    </div>
+                    <div className="snippet">{m.snippet}</div>
+                  </div>
+                  <div className="row-actions" onClick={(e) => e.stopPropagation()}>
+                    <button
+                      className={`row-btn ${m.isStarred ? 'on' : ''}`}
+                      title={m.isStarred ? 'Tirar a bandeira' : 'Pôr bandeira vermelha'}
+                      aria-label="Bandeira"
+                      onClick={() => void rowAction(m, m.isStarred ? 'unstar' : 'star')}
+                    >
+                      {m.isStarred ? '🚩' : '⚐'}
+                    </button>
+                    <button
+                      className="row-btn"
+                      title={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
+                      aria-label={m.isRead ? 'Marcar como não lida' : 'Marcar como lida'}
+                      onClick={() => void rowAction(m, m.isRead ? 'unread' : 'read')}
+                    >
+                      {m.isRead ? '✉' : '📖'}
+                    </button>
+                    {m.folder === 'junk' || m.folder === 'trash' ? (
+                      <button
+                        className="row-btn"
+                        title="Devolver à caixa de entrada"
+                        aria-label="Restaurar"
+                        onClick={() => void rowAction(m, 'restore')}
+                      >
+                        ↩
+                      </button>
+                    ) : (
+                      <button
+                        className="row-btn row-trash"
+                        title="Apagar (mover para Eliminados)"
+                        aria-label={`Apagar ${m.subject}`}
+                        onClick={() => void rowAction(m, 'trash')}
+                      >
+                        🗑
+                      </button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
           </>
         )}
       </section>
@@ -611,14 +658,15 @@ function Caixa() {
               if (change === null) {
                 if (finder) setSelected(null);
                 else removeAndAdvance(selected);
-              }
-              else patch(selected, change);
+              } else patch(selected, change);
               void load();
             }}
           />
         ) : (
           <div className="reader-empty muted">
-            {finder ? 'Escolha uma mensagem encontrada para a abrir.' : 'Escolha uma mensagem para a ler.'}
+            {finder
+              ? 'Escolha uma mensagem encontrada para a abrir.'
+              : 'Escolha uma mensagem para a ler.'}
           </div>
         )}
       </section>
@@ -703,7 +751,8 @@ function Reader({
     const doc = f?.contentDocument;
     // Links clicáveis, sempre num separador novo.
     wireLinks(doc);
-    if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+    if (f && doc?.body)
+      f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
     // Imagens no texto da mensagem: clicar abre em ecrã grande (exceto se forem links).
     doc?.querySelectorAll('img').forEach((img) => {
       if (img.closest('a') || img.naturalWidth < 40) return;
@@ -715,9 +764,12 @@ function Reader({
       });
     });
     // As imagens podem acabar de carregar depois: volta a acertar a altura.
-    doc?.querySelectorAll('img').forEach((img) => img.addEventListener('load', () => {
-      if (f && doc?.body) f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
-    }));
+    doc?.querySelectorAll('img').forEach((img) =>
+      img.addEventListener('load', () => {
+        if (f && doc?.body)
+          f.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+      }),
+    );
   }
 
   function bodyImages(): ViewerImage[] {
@@ -765,10 +817,16 @@ function Reader({
             ✎ Continuar a escrever
           </button>
         )}
-        <button className={`btn btn-reply ${replying === 'reply' ? 'on' : ''}`} onClick={() => openComposer('reply')}>
+        <button
+          className={`btn btn-reply ${replying === 'reply' ? 'on' : ''}`}
+          onClick={() => openComposer('reply')}
+        >
           ↩ Responder
         </button>
-        <button className={`btn btn-replyall ${replying === 'all' ? 'on' : ''}`} onClick={() => openComposer('all')}>
+        <button
+          className={`btn btn-replyall ${replying === 'all' ? 'on' : ''}`}
+          onClick={() => openComposer('all')}
+        >
           ↩↩ Responder a todos
         </button>
         <button
@@ -785,12 +843,20 @@ function Reader({
           📅 Agendar
         </a>
         {m.folder === 'junk' || m.folder === 'trash' ? (
-          <button className="btn btn-archive" disabled={!!busy} onClick={() => act('restore', null)}>
+          <button
+            className="btn btn-archive"
+            disabled={!!busy}
+            onClick={() => act('restore', null)}
+          >
             {busy === 'restore' ? 'A devolver…' : '↩ Devolver à caixa de entrada'}
           </button>
         ) : (
           <>
-            <button className="btn btn-archive" disabled={!!busy} onClick={() => act('archive', null)}>
+            <button
+              className="btn btn-archive"
+              disabled={!!busy}
+              onClick={() => act('archive', null)}
+            >
               {busy === 'archive' ? 'A arquivar…' : '🗄 Arquivar'}
             </button>
             <button className="btn btn-trash" disabled={!!busy} onClick={() => act('trash', null)}>
@@ -805,7 +871,11 @@ function Reader({
         >
           {m.isStarred ? '🚩 Tirar bandeira' : '⚐ Bandeira'}
         </button>
-        <button className="btn btn-unread" disabled={!!busy} onClick={() => act('unread', { isRead: false })}>
+        <button
+          className="btn btn-unread"
+          disabled={!!busy}
+          onClick={() => act('unread', { isRead: false })}
+        >
           ✉ Marcar como não lida
         </button>
         <button
@@ -879,7 +949,8 @@ function Reader({
           {m.cc.length > 0 && <> · Cc: {m.cc.map(fmtAddr).join(', ')}</>}
         </div>
         <div className="muted small">
-          {new Date(m.receivedAt).toLocaleString('pt-PT')} · na conta {accountLabel(m.accountAddress)}
+          {new Date(m.receivedAt).toLocaleString('pt-PT')} · na conta{' '}
+          {accountLabel(m.accountAddress)}
         </div>
       </div>
       {m.attachments.length > 0 && (
@@ -897,19 +968,19 @@ function Reader({
           {m.attachments.map((a) => {
             const url = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(a.id)}`;
             if (looksLikeImage(a)) {
-              const imgs = m.attachments
-                .filter(looksLikeImage)
-                .map((x) => {
-                  const u = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(x.id)}`;
-                  return { src: `${u}?ver=1`, name: x.filename, download: u };
-                });
+              const imgs = m.attachments.filter(looksLikeImage).map((x) => {
+                const u = `/api/mail/messages/${m.id}/attachments/${encodeURIComponent(x.id)}`;
+                return { src: `${u}?ver=1`, name: x.filename, download: u };
+              });
               return (
                 <button
                   key={a.id}
                   type="button"
                   className="att-thumb"
                   title={`Abrir ${a.filename}`}
-                  onClick={() => setViewer({ images: imgs, index: imgs.findIndex((x) => x.name === a.filename) })}
+                  onClick={() =>
+                    setViewer({ images: imgs, index: imgs.findIndex((x) => x.name === a.filename) })
+                  }
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`${url}?ver=1`} alt="" loading="lazy" />

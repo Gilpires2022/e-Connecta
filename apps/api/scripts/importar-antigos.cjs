@@ -16,11 +16,13 @@ const { Client } = require('pg');
 const { simpleParser } = require('mailparser');
 const MailComposer = require('nodemailer/lib/mail-composer');
 
-const ENV = 'Enviados para', REC = 'Recebidos de';
+const ENV = 'Enviados para',
+  REC = 'Recebidos de';
 const MANIFESTO_EXPORT = '_exportacao-connecta.jsonl';
 const MANIFESTO = '_importacao-antigos.jsonl';
 // Pastas de lixo, spam, rascunhos e por enviar não entram.
-const IGNORAR = /^(trash|lixo|deleted items|deleted messages|itens eliminados|junk|junk e-mail|spam|lixo eletr.*|drafts|rascunhos.*|unsent messages|templates|modelos|outbox|caixa de sa.da)$/i;
+const IGNORAR =
+  /^(trash|lixo|deleted items|deleted messages|itens eliminados|junk|junk e-mail|spam|lixo eletr.*|drafts|rascunhos.*|unsent messages|templates|modelos|outbox|caixa de sa.da)$/i;
 
 const args = { origem: [] };
 for (let i = 2; i < process.argv.length; i++) {
@@ -30,7 +32,9 @@ for (let i = 2; i < process.argv.length; i++) {
   else if (a.startsWith('--')) args[a.slice(2)] = process.argv[++i];
 }
 if (!args.destino || !args.origem.length) {
-  console.error('Uso: node scripts/importar-antigos.cjs --destino <pasta> --origem <pasta|ficheiro> [...] [--aplicar] [--pstlib <node_modules>]');
+  console.error(
+    'Uso: node scripts/importar-antigos.cjs --destino <pasta> --origem <pasta|ficheiro> [...] [--aplicar] [--pstlib <node_modules>]',
+  );
   process.exit(2);
 }
 const DEST = resolve(args.destino);
@@ -43,7 +47,11 @@ function limpar(s, max) {
     .replace(/\s+/g, ' ')
     .trim()
     .replace(/[. ]+$/, '');
-  if (t.length > max) t = t.slice(0, max).trim().replace(/[. ]+$/, '');
+  if (t.length > max)
+    t = t
+      .slice(0, max)
+      .trim()
+      .replace(/[. ]+$/, '');
   if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(t)) t = `_${t}`;
   return t;
 }
@@ -52,8 +60,12 @@ function dataTxt(d) {
   const z = (n) => String(n).padStart(2, '0');
   return `${x.getFullYear()}-${z(x.getMonth() + 1)}-${z(x.getDate())} ${z(x.getHours())}${z(x.getMinutes())}`;
 }
-const lista = (a) => (Array.isArray(a) ? a : a ? [a] : []).flatMap((x) => x.value ?? []).flatMap((x) => (x.group ? x.group : [x]));
-const ignorado = (path) => path.split(/[\\/]/).some((seg) => IGNORAR.test(seg.replace(/\.(sbd|mozmsgs)$/i, '')));
+const lista = (a) =>
+  (Array.isArray(a) ? a : a ? [a] : [])
+    .flatMap((x) => x.value ?? [])
+    .flatMap((x) => (x.group ? x.group : [x]));
+const ignorado = (path) =>
+  path.split(/[\\/]/).some((seg) => IGNORAR.test(seg.replace(/\.(sbd|mozmsgs)$/i, '')));
 
 // ---------- leitura das origens ----------
 /** Mensagens de uma caixa mbox do Thunderbird, lidas aos poucos (os ficheiros podem ter vários GB). */
@@ -63,12 +75,15 @@ async function* lerMbox(file) {
   const valida = (buf, i) => {
     // linha "From ..." de separação: "From - Tue Jul 02 12:00:00 2026" ou "From endereço data"
     const fim = buf.indexOf(10, i + 1);
-    const linha = buf.subarray(i + 1, fim < 0 ? Math.min(buf.length, i + 200) : fim).toString('latin1');
+    const linha = buf
+      .subarray(i + 1, fim < 0 ? Math.min(buf.length, i + 200) : fim)
+      .toString('latin1');
     return /^From (-|\S+) +\w{3} \w{3} +\d/.test(linha);
   };
   for await (const chunk of fs.createReadStream(file, { highWaterMark: 8 << 20 })) {
     let buf = Buffer.concat([resto, chunk]);
-    let inicio = 0, pos = 1;
+    let inicio = 0,
+      pos = 1;
     while ((pos = buf.indexOf(SEP, pos)) >= 0) {
       if (buf.indexOf(10, pos + 1) < 0) break; // linha ainda incompleta
       if (valida(buf, pos)) {
@@ -92,11 +107,15 @@ function limparMbox(raw) {
   const st = /^X-Mozilla-Status: *([0-9a-f]{4})/im.exec(cab);
   const apagada = st ? (parseInt(st[1], 16) & 0x0008) !== 0 : false;
   // corpo com ">From " é o escape do mbox
-  return { buf: Buffer.from(b.toString('latin1').replace(/^>(>*From )/gm, '$1'), 'latin1'), apagada };
+  return {
+    buf: Buffer.from(b.toString('latin1').replace(/^>(>*From )/gm, '$1'), 'latin1'),
+    apagada,
+  };
 }
 
 async function* lerPst(file) {
-  if (!args.pstlib) throw new Error('Para ler .pst indique --pstlib <pasta node_modules com pst-extractor>.');
+  if (!args.pstlib)
+    throw new Error('Para ler .pst indique --pstlib <pasta node_modules com pst-extractor>.');
   const { PSTFile } = require(join(args.pstlib, 'pst-extractor'));
   const pst = new PSTFile(file);
   async function* pasta(f, caminho) {
@@ -148,7 +167,9 @@ function lerStream(st) {
 }
 /** Converte uma mensagem do Outlook em .eml (cabeçalhos, texto, HTML e anexos). */
 async function pstParaMime(m) {
-  const para = [], cc = [], bcc = [];
+  const para = [],
+    cc = [],
+    bcc = [];
   for (let i = 0; i < m.numberOfRecipients; i++) {
     const r = m.getRecipient(i);
     if (!r) continue;
@@ -161,9 +182,17 @@ async function pstParaMime(m) {
     const a = m.getAttachment(i);
     const content = lerStream(a.fileInputStream);
     if (!content.length) continue;
-    anexos.push({ filename: a.longFilename || a.filename || `anexo-${i + 1}`, contentType: a.mimeTag || undefined, content, cid: a.contentId || undefined });
+    anexos.push({
+      filename: a.longFilename || a.filename || `anexo-${i + 1}`,
+      contentType: a.mimeTag || undefined,
+      content,
+      cid: a.contentId || undefined,
+    });
   }
-  const from = m.senderEmailAddress && /@/.test(m.senderEmailAddress) ? { name: m.senderName || '', address: m.senderEmailAddress } : m.senderName || undefined;
+  const from =
+    m.senderEmailAddress && /@/.test(m.senderEmailAddress)
+      ? { name: m.senderName || '', address: m.senderEmailAddress }
+      : m.senderName || undefined;
   const quando = m.clientSubmitTime || m.messageDeliveryTime || null;
   // Sem Message-ID no Outlook (acontece nos enviados): cria um fixo a partir do conteúdo,
   // para a mesma mensagem ser reconhecida como repetida noutra cópia do .pst.
@@ -228,7 +257,9 @@ async function* ficheiro(p) {
 (async () => {
   const db = new Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
-  const meus = new Set((await db.query('SELECT lower(address) a FROM "EmailAccount"')).rows.map((r) => r.a));
+  const meus = new Set(
+    (await db.query('SELECT lower(address) a FROM "EmailAccount"')).rows.map((r) => r.a),
+  );
   await db.end();
 
   // o que já está no arquivo (pela exportação do servidor e importações anteriores)
@@ -248,17 +279,30 @@ async function* ficheiro(p) {
       });
     }
   }
-  for (const [raiz, tipo] of [[ENV, 'enviados'], [REC, 'recebidos']]) {
+  for (const [raiz, tipo] of [
+    [ENV, 'enviados'],
+    [REC, 'recebidos'],
+  ]) {
     const d = join(DEST, raiz);
     if (!fs.existsSync(d)) continue;
     for (const n of fs.readdirSync(d)) {
       const m = /\(([^()]+@[^()]+)\)$/.exec(n) || /^([^\s()]+@[^\s()]+)$/.exec(n);
-      if (m && !nomesPastas.has(`${tipo}|${m[1].toLowerCase()}`)) nomesPastas.set(`${tipo}|${m[1].toLowerCase()}`, n);
+      if (m && !nomesPastas.has(`${tipo}|${m[1].toLowerCase()}`))
+        nomesPastas.set(`${tipo}|${m[1].toLowerCase()}`, n);
     }
   }
 
   const fManif = args.aplicar ? fs.openSync(join(DEST, MANIFESTO), 'a') : null;
-  const est = { lidas: 0, repetidas: 0, novas: 0, enviadas: 0, recebidas: 0, ficheiros: 0, bytes: 0, erros: 0 };
+  const est = {
+    lidas: 0,
+    repetidas: 0,
+    novas: 0,
+    enviadas: 0,
+    recebidas: 0,
+    ficheiros: 0,
+    bytes: 0,
+    erros: 0,
+  };
   const porOrigem = new Map();
   for (const origem of args.origem) {
     console.log(`Origem: ${origem}`);
@@ -267,21 +311,32 @@ async function* ficheiro(p) {
       if (est.lidas % 500 === 0) console.log(`  ... ${est.lidas} lidas, ${est.novas} novas`);
       try {
         const h = sha(buf);
-        const m = await simpleParser(buf, { skipHtmlToText: true, skipTextToHtml: true, skipImageLinks: true, skipTextLinks: true });
+        const m = await simpleParser(buf, {
+          skipHtmlToText: true,
+          skipTextToHtml: true,
+          skipImageLinks: true,
+          skipTextLinks: true,
+        });
         const id = m.messageId ? m.messageId.toLowerCase() : null;
-        if ((id && jaTem.has(id)) || jaTem.has(h)) { est.repetidas++; continue; }
+        if ((id && jaTem.has(id)) || jaTem.has(h)) {
+          est.repetidas++;
+          continue;
+        }
         if (id) jaTem.add(id);
         jaTem.add(h);
         const de = lista(m.from);
         const dest = [...lista(m.to), ...lista(m.cc), ...lista(m.bcc)];
-        const enviado = de.some((x) => meus.has((x.address || '').toLowerCase())) || /[\\/#](sent|sent items|sent messages|enviad[ao]s|itens enviados)([\\/]|$)/i.test(o);
+        const enviado =
+          de.some((x) => meus.has((x.address || '').toLowerCase())) ||
+          /[\\/#](sent|sent items|sent messages|enviad[ao]s|itens enviados)([\\/]|$)/i.test(o);
         const tipo = enviado ? 'enviados' : 'recebidos';
         const vistos = new Map();
         for (const x of enviado ? dest : de) {
           const addr = (x.address || '').toLowerCase();
           const nome = limpar(x.name, 50);
           const k = addr || nome;
-          if (k && !vistos.has(k)) vistos.set(k, nome && nome.toLowerCase() !== addr && addr ? `${nome} (${addr})` : k);
+          if (k && !vistos.has(k))
+            vistos.set(k, nome && nome.toLowerCase() !== addr && addr ? `${nome} (${addr})` : k);
         }
         if (!vistos.size) vistos.set('', enviado ? 'Sem destinatário' : 'Sem remetente');
         const data = m.date instanceof Date && !isNaN(m.date) ? m.date : null;
@@ -307,7 +362,20 @@ async function* ficheiro(p) {
         const chave = o.split('#')[0].slice(resolve(origem).length) || basename(o);
         porOrigem.set(chave, (porOrigem.get(chave) || 0) + 1);
         if (fManif) {
-          fs.writeSync(fManif, JSON.stringify({ origem: o, messageId: m.messageId ?? null, data: data?.toISOString() ?? null, tipo, pessoas: [...vistos.keys()], bytes: buf.length, sha256: h, ficheiro: copias[0], copias }) + '\n');
+          fs.writeSync(
+            fManif,
+            JSON.stringify({
+              origem: o,
+              messageId: m.messageId ?? null,
+              data: data?.toISOString() ?? null,
+              tipo,
+              pessoas: [...vistos.keys()],
+              bytes: buf.length,
+              sha256: h,
+              ficheiro: copias[0],
+              copias,
+            }) + '\n',
+          );
         }
       } catch (e) {
         est.erros++;
@@ -317,8 +385,11 @@ async function* ficheiro(p) {
   }
   if (fManif) fs.closeSync(fManif);
   console.log('\nOrigens com mensagens novas:');
-  for (const [k, n] of [...porOrigem].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${n}  ${k}`);
-  console.log(`\nLidas ${est.lidas}; já no arquivo ou repetidas ${est.repetidas}; novas ${est.novas} (enviadas ${est.enviadas}, recebidas ${est.recebidas}); ficheiros ${args.aplicar ? 'criados' : 'a criar'} ${est.ficheiros} (${(est.bytes / 1048576).toFixed(0)} MB); erros ${est.erros}.`);
+  for (const [k, n] of [...porOrigem].sort((a, b) => b[1] - a[1]).slice(0, 25))
+    console.log(`  ${n}  ${k}`);
+  console.log(
+    `\nLidas ${est.lidas}; já no arquivo ou repetidas ${est.repetidas}; novas ${est.novas} (enviadas ${est.enviadas}, recebidas ${est.recebidas}); ficheiros ${args.aplicar ? 'criados' : 'a criar'} ${est.ficheiros} (${(est.bytes / 1048576).toFixed(0)} MB); erros ${est.erros}.`,
+  );
 })().catch((e) => {
   console.error('Falhou:', e.message);
   process.exit(1);

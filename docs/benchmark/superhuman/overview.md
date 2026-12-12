@@ -1,14 +1,14 @@
 # Superhuman — Visão geral
 
-| Campo | Registo |
-|---|---|
-| **Produto** | Superhuman Mail (cliente de e-mail comercial, código fechado) |
-| **Versão/Data** | Versão pública consultada em 2026-10-14 (site, centro de ajuda e blog oficiais) |
-| **Fonte** | Apenas fontes públicas oficiais. Ver lista no fim deste ficheiro |
+| Campo                  | Registo                                                                                                                                       |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Produto**            | Superhuman Mail (cliente de e-mail comercial, código fechado)                                                                                 |
+| **Versão/Data**        | Versão pública consultada em 2026-10-14 (site, centro de ajuda e blog oficiais)                                                               |
+| **Fonte**              | Apenas fontes públicas oficiais. Ver lista no fim deste ficheiro                                                                              |
 | **Objetivo analisado** | Fluxo rápido de e-mail: atalhos, paleta de comandos, Split Inbox, snooze, follow-up, envio agendado, IA, read statuses e bloqueio de tracking |
-| **Fluxos observados** | Ver [user-flows.md](user-flows.md) |
-| **Funcionalidades** | Ver [feature-matrix.md](feature-matrix.md) |
-| **Responsável** | Claude (pesquisa documental), revisão por Gilberto |
+| **Fluxos observados**  | Ver [user-flows.md](user-flows.md)                                                                                                            |
+| **Funcionalidades**    | Ver [feature-matrix.md](feature-matrix.md)                                                                                                    |
+| **Responsável**        | Claude (pesquisa documental), revisão por Gilberto                                                                                            |
 
 ## Resumo
 

@@ -95,7 +95,10 @@ export class ImapProvider implements MailProvider {
   }
 
   async listFolder(folder: Folder, limit: number): Promise<SyncedMessage[]> {
-    const path = folder === 'inbox' ? INBOX : await this.findSpecial(SPECIAL[folder].use, SPECIAL[folder].names);
+    const path =
+      folder === 'inbox'
+        ? INBOX
+        : await this.findSpecial(SPECIAL[folder].use, SPECIAL[folder].names);
     if (!path) return [];
     const c = await this.open();
     const box = await c.mailboxOpen(path, { readOnly: true });
@@ -123,7 +126,9 @@ export class ImapProvider implements MailProvider {
           .map((a) => ({ name: a.name || undefined, address: a.address!.toLowerCase() })),
         subject: e?.subject ?? '',
         snippet: '',
-        receivedAt: new Date((m.internalDate as Date | string | undefined) ?? e?.date ?? Date.now()),
+        receivedAt: new Date(
+          (m.internalDate as Date | string | undefined) ?? e?.date ?? Date.now(),
+        ),
         isRead: m.flags?.has('\\Seen') ?? false,
         isStarred: m.flags?.has('\\Flagged') ?? false,
         hasAttachments: hasAttachment(m.bodyStructure),
@@ -145,7 +150,9 @@ export class ImapProvider implements MailProvider {
   async fetchBody(providerId: string): Promise<FetchedBody> {
     const parsed = await this.source(providerId);
     const isInlineImage = (a: (typeof parsed.attachments)[number]) =>
-      Boolean(a.contentId) && a.contentType.startsWith('image/') && a.contentDisposition !== 'attachment';
+      Boolean(a.contentId) &&
+      a.contentType.startsWith('image/') &&
+      a.contentDisposition !== 'attachment';
     const inline = parsed.attachments
       .filter((a) => isInlineImage(a) && a.size <= MAX_INLINE_BYTES)
       .map((a) => ({
@@ -161,14 +168,12 @@ export class ImapProvider implements MailProvider {
       attachments: parsed.attachments
         .map((a, idx) => ({ a, idx }))
         .filter(({ a }) => !isInlineImage(a))
-        .map(
-          ({ a, idx }): AttachmentInfo => ({
-            id: String(idx),
-            filename: a.filename || 'anexo',
-            contentType: a.contentType,
-            size: a.size,
-          }),
-        ),
+        .map(({ a, idx }): AttachmentInfo => ({
+          id: String(idx),
+          filename: a.filename || 'anexo',
+          contentType: a.contentType,
+          size: a.size,
+        })),
       messageIdHeader: parsed.messageId,
       references: Array.isArray(refs) ? refs.join(' ') : refs,
     };

@@ -130,7 +130,10 @@ export function Composer({
   const [subject, setSubject] = useState(() => {
     if (prefill) return prefill.subject;
     if (!original) return '';
-    if (mode === 'forward') return /^(fwd?|enc|rv):/i.test(original.subject) ? original.subject : `Fwd: ${original.subject}`;
+    if (mode === 'forward')
+      return /^(fwd?|enc|rv):/i.test(original.subject)
+        ? original.subject
+        : `Fwd: ${original.subject}`;
     return /^(re|res|ans):/i.test(original.subject) ? original.subject : `Re: ${original.subject}`;
   });
   const editor = useRef<BodyEditorHandle>(null);
@@ -171,7 +174,9 @@ export function Composer({
 
   function hasContent() {
     const empty = editor.current ? editor.current.isEmpty() : lastEmpty.current;
-    return Boolean(to.trim() || cc.trim() || bcc.trim() || subject.trim() || uploads.length || !empty);
+    return Boolean(
+      to.trim() || cc.trim() || bcc.trim() || subject.trim() || uploads.length || !empty,
+    );
   }
 
   function draftBody() {
@@ -202,7 +207,9 @@ export function Composer({
     const job = api<{ accountId: string; providerId: string }>('/mail/drafts', draftBody())
       .then((r) => {
         if (r.providerId) savedDraft.current = r;
-        setDraftNote(`Guardada nos Rascunhos às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`);
+        setDraftNote(
+          `Guardada nos Rascunhos às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`,
+        );
         return true;
       })
       .catch((e) => {
@@ -260,7 +267,8 @@ export function Composer({
         setAccounts(r.accounts);
         setSignatures(r.signatures);
         const acc =
-          r.accounts.find((a) => a.id === (prefill?.accountId ?? original?.accountId ?? '')) ?? r.accounts[0];
+          r.accounts.find((a) => a.id === (prefill?.accountId ?? original?.accountId ?? '')) ??
+          r.accounts[0];
         if (acc) {
           setAccountId(acc.id);
           const sig = r.signatures.find((s) => s.id === acc.defaultSignatureId);
@@ -306,7 +314,11 @@ export function Composer({
       try {
         const fd = new FormData();
         fd.append('file', f, f.name);
-        const res = await fetch('/api/mail/uploads', { method: 'POST', body: fd, credentials: 'same-origin' });
+        const res = await fetch('/api/mail/uploads', {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data?.message ?? 'Falhou o envio do ficheiro.');
         setUploads((u) => [...u, data as Uploaded]);
@@ -408,7 +420,11 @@ export function Composer({
             📎 Anexar
             <input type="file" multiple onChange={addFiles} hidden />
           </label>
-          <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}>
+          <button
+            type="submit"
+            className="btn btn-send"
+            disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}
+          >
             {busy ? 'A enviar…' : '➤ Enviar'}
           </button>
           <button type="button" className="btn btn-back" onClick={() => void close()}>
@@ -420,10 +436,14 @@ export function Composer({
 
       <div className="composer-grid">
         <label htmlFor="c-from">De</label>
-        <select id="c-from" value={accountId} onChange={(e) => {
+        <select
+          id="c-from"
+          value={accountId}
+          onChange={(e) => {
             touch();
             chooseAccount(e.target.value);
-          }}>
+          }}
+        >
           {accounts.map((a) => (
             <option key={a.id} value={a.id}>
               {ACCOUNT_LABEL[a.address] ? `${ACCOUNT_LABEL[a.address]} — ${a.address}` : a.address}
@@ -432,17 +452,27 @@ export function Composer({
         </select>
 
         <label htmlFor="c-to">Para</label>
-        <input id="c-to" value={to} onChange={(e) => {
+        <input
+          id="c-to"
+          value={to}
+          onChange={(e) => {
             touch();
             setTo(e.target.value);
-          }} placeholder="email@exemplo.pt, outro@exemplo.pt" />
+          }}
+          placeholder="email@exemplo.pt, outro@exemplo.pt"
+        />
 
         <label htmlFor="c-cc">Cc</label>
         <div style={{ display: 'flex', gap: 8 }}>
-          <input id="c-cc" value={cc} onChange={(e) => {
-            touch();
-            setCc(e.target.value);
-          }} placeholder="(opcional)" />
+          <input
+            id="c-cc"
+            value={cc}
+            onChange={(e) => {
+              touch();
+              setCc(e.target.value);
+            }}
+            placeholder="(opcional)"
+          />
           {!showBcc && (
             <button type="button" className="btn btn-back" onClick={() => setShowBcc(true)}>
               Bcc
@@ -453,18 +483,28 @@ export function Composer({
         {showBcc && (
           <>
             <label htmlFor="c-bcc">Bcc</label>
-            <input id="c-bcc" value={bcc} onChange={(e) => {
-            touch();
-            setBcc(e.target.value);
-          }} placeholder="Cópia oculta" />
+            <input
+              id="c-bcc"
+              value={bcc}
+              onChange={(e) => {
+                touch();
+                setBcc(e.target.value);
+              }}
+              placeholder="Cópia oculta"
+            />
           </>
         )}
 
         <label htmlFor="c-subject">Assunto</label>
-        <input id="c-subject" value={subject} onChange={(e) => {
+        <input
+          id="c-subject"
+          value={subject}
+          onChange={(e) => {
             touch();
             setSubject(e.target.value);
-          }} required />
+          }}
+          required
+        />
       </div>
 
       <div className="composer-atts">
@@ -492,14 +532,22 @@ export function Composer({
         {uploads.map((u) => (
           <span key={u.id} className="att-chip">
             {u.filename} <span className="muted">({fmtSize(u.size)})</span>
-            <button type="button" aria-label={`Retirar ${u.filename}`} onClick={() => removeUpload(u.id)}>
+            <button
+              type="button"
+              aria-label={`Retirar ${u.filename}`}
+              onClick={() => removeUpload(u.id)}
+            >
               ×
             </button>
           </span>
         ))}
         {mode === 'forward' && (original?.attachments.length ?? 0) > 0 && (
           <label className="keep-atts">
-            <input type="checkbox" checked={keepAtts} onChange={(e) => setKeepAtts(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={keepAtts}
+              onChange={(e) => setKeepAtts(e.target.checked)}
+            />
             Incluir os {original!.attachments.length} anexo(s) da mensagem original
           </label>
         )}
@@ -556,9 +604,12 @@ export function Composer({
           ))}
       </div>
 
-
       <div className="composer-actions">
-        <button type="submit" className="btn btn-send" disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}>
+        <button
+          type="submit"
+          className="btn btn-send"
+          disabled={busy || uploading > 0 || pasting > 0 || pastingMails || !accountId}
+        >
           {busy ? 'A enviar…' : '➤ Enviar'}
         </button>
         <button type="button" className="btn btn-back" onClick={() => void close()}>

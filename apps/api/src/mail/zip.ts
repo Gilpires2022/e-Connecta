@@ -10,7 +10,8 @@ export function buildZip(files: { name: string; data: Buffer }[]): Buffer {
   const central: Buffer[] = [];
   let offset = 0;
   const now = new Date();
-  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
+  const dosTime =
+    (now.getHours() << 11) | (now.getMinutes() << 5) | Math.floor(now.getSeconds() / 2);
   const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
 
   for (const f of files) {

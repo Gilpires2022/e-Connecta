@@ -25,8 +25,18 @@ const FONTS = [
 ];
 
 const TEXT_COLORS = [
-  '#000000', '#444444', '#888888', '#c00000', '#e36c09', '#b8860b',
-  '#008000', '#007f7f', '#0050b3', '#1f3864', '#7030a0', '#c71585',
+  '#000000',
+  '#444444',
+  '#888888',
+  '#c00000',
+  '#e36c09',
+  '#b8860b',
+  '#008000',
+  '#007f7f',
+  '#0050b3',
+  '#1f3864',
+  '#7030a0',
+  '#c71585',
 ];
 const HIGHLIGHTS = ['#ffff00', '#00ff00', '#00ffff', '#ff99cc', '#ffc000', '#d9d9d9'];
 
@@ -139,7 +149,11 @@ export function FormatToolbar({ editor }: { editor: RefObject<HTMLDivElement | n
   }
 
   /** Troca os <font> que o navegador cria por <span style="…"> (é o que os programas de e-mail entendem melhor). */
-  function wrapWithStyle(cmd: 'fontSize' | 'fontName', prop: 'font-size' | 'font-family', css: string) {
+  function wrapWithStyle(
+    cmd: 'fontSize' | 'fontName',
+    prop: 'font-size' | 'font-family',
+    css: string,
+  ) {
     const el = editor.current;
     if (!el) return;
     const marker = cmd === 'fontSize' ? '7' : '__connecta__';
@@ -161,7 +175,10 @@ export function FormatToolbar({ editor }: { editor: RefObject<HTMLDivElement | n
     restore();
     const sel = window.getSelection();
     const a = sel?.anchorNode
-      ? (sel.anchorNode.nodeType === 1 ? (sel.anchorNode as Element) : sel.anchorNode.parentElement)?.closest('a')
+      ? (sel.anchorNode.nodeType === 1
+          ? (sel.anchorNode as Element)
+          : sel.anchorNode.parentElement
+        )?.closest('a')
       : null;
     setLinkUrl(a?.getAttribute('href') ?? '');
     setPop(pop === 'link' ? null : 'link');
@@ -177,7 +194,10 @@ export function FormatToolbar({ editor }: { editor: RefObject<HTMLDivElement | n
     if (sel && sel.isCollapsed) {
       // Nada selecionado: escreve o próprio endereço como link.
       const text = url.replace(/^mailto:/i, '');
-      exec('insertHTML', `<a href="${url.replace(/"/g, '&quot;')}">${text.replace(/</g, '&lt;')}</a>&nbsp;`);
+      exec(
+        'insertHTML',
+        `<a href="${url.replace(/"/g, '&quot;')}">${text.replace(/</g, '&lt;')}</a>&nbsp;`,
+      );
     } else exec('createLink', url);
     setPop(null);
   }
@@ -232,14 +252,43 @@ export function FormatToolbar({ editor }: { editor: RefObject<HTMLDivElement | n
 
       <div className="fmt-group">
         <Btn ctx={ctx} cmd="bold" label="N" title="Negrito (Ctrl+B)" style={{ fontWeight: 700 }} />
-        <Btn ctx={ctx} cmd="italic" label="I" title="Itálico (Ctrl+I)" style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }} />
-        <Btn ctx={ctx} cmd="underline" label="S" title="Sublinhado (Ctrl+U)" style={{ textDecoration: 'underline' }} />
-        <Btn ctx={ctx} cmd="strikeThrough" label="R" title="Riscado" style={{ textDecoration: 'line-through' }} />
+        <Btn
+          ctx={ctx}
+          cmd="italic"
+          label="I"
+          title="Itálico (Ctrl+I)"
+          style={{ fontStyle: 'italic', fontFamily: 'Georgia, serif' }}
+        />
+        <Btn
+          ctx={ctx}
+          cmd="underline"
+          label="S"
+          title="Sublinhado (Ctrl+U)"
+          style={{ textDecoration: 'underline' }}
+        />
+        <Btn
+          ctx={ctx}
+          cmd="strikeThrough"
+          label="R"
+          title="Riscado"
+          style={{ textDecoration: 'line-through' }}
+        />
       </div>
 
       <div className="fmt-group fmt-pop-anchor">
-        <Btn ctx={ctx} label="A" title="Cor da letra" style={{ borderBottom: '3px solid #c00000' }} onClick={() => setPop(pop === 'color' ? null : 'color')} />
-        <Btn ctx={ctx} label="🖍" title="Realçar (marcador)" onClick={() => setPop(pop === 'highlight' ? null : 'highlight')} />
+        <Btn
+          ctx={ctx}
+          label="A"
+          title="Cor da letra"
+          style={{ borderBottom: '3px solid #c00000' }}
+          onClick={() => setPop(pop === 'color' ? null : 'color')}
+        />
+        <Btn
+          ctx={ctx}
+          label="🖍"
+          title="Realçar (marcador)"
+          onClick={() => setPop(pop === 'highlight' ? null : 'highlight')}
+        />
         {pop === 'color' && (
           <div className="fmt-pop" onMouseDown={keep}>
             <div className="fmt-swatches">
@@ -340,7 +389,8 @@ export function FormatToolbar({ editor }: { editor: RefObject<HTMLDivElement | n
       </div>
 
       <div className="fmt-group">
-        <Btn ctx={ctx}
+        <Btn
+          ctx={ctx}
           label="⌫ Limpar"
           title="Limpar formatação do texto escolhido"
           onClick={() => {

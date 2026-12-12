@@ -13,7 +13,10 @@ export interface ImapSmtpInput {
 }
 
 /** Valores conhecidos das contas do documento geral (secção 4). */
-export const IMAP_PRESETS: Record<string, Omit<ImapSmtpInput, 'address' | 'username' | 'password'>> = {
+export const IMAP_PRESETS: Record<
+  string,
+  Omit<ImapSmtpInput, 'address' | 'username' | 'password'>
+> = {
   'biosphere.pt': {
     imapHost: 'mail.biosphere.pt',
     imapPort: 993,
@@ -44,7 +47,12 @@ const CERT_CODES = new Set([
 
 /** Traduz erros técnicos para português simples. */
 export function explainMailError(err: unknown, server: string): string {
-  const e = err as { code?: string; authenticationFailed?: boolean; responseCode?: number; message?: string };
+  const e = err as {
+    code?: string;
+    authenticationFailed?: boolean;
+    responseCode?: number;
+    message?: string;
+  };
   const code = e?.code ?? '';
   if (CERT_CODES.has(code)) {
     return (
@@ -56,7 +64,8 @@ export function explainMailError(err: unknown, server: string): string {
   if (e?.authenticationFailed || code === 'EAUTH' || e?.responseCode === 535) {
     return `${server} recusou o utilizador ou a palavra-passe. Confirme que estão certos.`;
   }
-  if (code === 'ENOTFOUND') return `Não foi possível encontrar o servidor ${server}. Confirme o nome.`;
+  if (code === 'ENOTFOUND')
+    return `Não foi possível encontrar o servidor ${server}. Confirme o nome.`;
   if (code === 'ECONNREFUSED') return `${server} recusou a ligação nessa porta. Confirme a porta.`;
   if (code === 'ETIMEDOUT' || code === 'ETIMEOUT' || code === 'ESOCKET') {
     return `${server} não respondeu a tempo. Confirme o servidor e a porta, ou tente mais tarde.`;

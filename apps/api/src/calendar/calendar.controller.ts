@@ -1,4 +1,16 @@
-import { BadRequestException, Body, Controller, Delete, Get, Param, Post, Put, Query, Req, UseGuards } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import type { Request } from 'express';
 import { AuthGuard } from '../auth/auth.guard';
 import type { PublicUser } from '../auth/auth.service';
@@ -50,7 +62,11 @@ export class CalendarController {
   }
 
   @Put(':id')
-  update(@Req() req: AuthedRequest, @Param('id') id: string, @Body() body: Record<string, unknown>) {
+  update(
+    @Req() req: AuthedRequest,
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
     return this.cal.update(req.user.id, id, body ?? {});
   }
 

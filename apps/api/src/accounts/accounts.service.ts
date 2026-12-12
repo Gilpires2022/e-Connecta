@@ -78,7 +78,8 @@ export class AccountsService {
 
   private parseImapInput(body: Record<string, unknown>): ImapSmtpInput {
     const address = str(body.address).toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) throw new BadRequestException('Endereço de e-mail inválido.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address))
+      throw new BadRequestException('Endereço de e-mail inválido.');
     const password = typeof body.password === 'string' ? body.password : '';
     if (!password) throw new BadRequestException('Indique a palavra-passe da conta.');
     const preset = IMAP_PRESETS[address.split('@')[1] ?? ''];
@@ -86,12 +87,16 @@ export class AccountsService {
     const smtpHost = str(body.smtpHost) || preset?.smtpHost || '';
     const imapPort = Number(body.imapPort) || preset?.imapPort || 993;
     const smtpPort = Number(body.smtpPort) || preset?.smtpPort || 465;
-    const smtpSecurity = body.smtpSecurity === 'starttls' || smtpPort === 587 ? 'starttls' : 'ssl-tls';
+    const smtpSecurity =
+      body.smtpSecurity === 'starttls' || smtpPort === 587 ? 'starttls' : 'ssl-tls';
     if (!imapHost || !smtpHost) throw new BadRequestException('Indique os servidores IMAP e SMTP.');
     // Só portas seguras (secção 4): IMAP 993; SMTP 465 (SSL/TLS) ou 587 (STARTTLS).
-    if (imapPort !== 993) throw new BadRequestException('Por segurança, o IMAP tem de usar a porta 993 (SSL/TLS).');
+    if (imapPort !== 993)
+      throw new BadRequestException('Por segurança, o IMAP tem de usar a porta 993 (SSL/TLS).');
     if (smtpPort !== 465 && smtpPort !== 587) {
-      throw new BadRequestException('Por segurança, o SMTP tem de usar a porta 465 (SSL/TLS) ou 587 (STARTTLS).');
+      throw new BadRequestException(
+        'Por segurança, o SMTP tem de usar a porta 465 (SSL/TLS) ou 587 (STARTTLS).',
+      );
     }
     return {
       address,
@@ -154,7 +159,11 @@ export class AccountsService {
   }
 
   /** Recebe o regresso do Google/Microsoft, guarda os tokens cifrados e devolve a conta. */
-  async finishOAuth(provider: OAuthProviderId, state: string, code: string): Promise<PublicAccount> {
+  async finishOAuth(
+    provider: OAuthProviderId,
+    state: string,
+    code: string,
+  ): Promise<PublicAccount> {
     const pending = await this.prisma.oAuthState.findUnique({ where: { state } });
     if (pending) await this.prisma.oAuthState.delete({ where: { state } });
     if (

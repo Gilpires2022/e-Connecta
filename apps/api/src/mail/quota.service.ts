@@ -1,4 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleDestroy,
+  OnModuleInit,
+} from '@nestjs/common';
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -40,15 +47,26 @@ export interface QuotaState {
   lastClean: { at: string; apagadas: number; bytes: number; percentDepois: number | null } | null;
 }
 
-function runScript(args: string[]): Promise<{ result: Record<string, unknown> | null; log: string }> {
+function runScript(
+  args: string[],
+): Promise<{ result: Record<string, unknown> | null; log: string }> {
   return new Promise((ok, fail) => {
     execFile(
       process.execPath,
       [SCRIPT, ...args],
-      { cwd: resolve(dirname(SCRIPT), '..'), maxBuffer: 64 * 1024 * 1024, timeout: 2 * 60 * 60 * 1000, windowsHide: true },
+      {
+        cwd: resolve(dirname(SCRIPT), '..'),
+        maxBuffer: 64 * 1024 * 1024,
+        timeout: 2 * 60 * 60 * 1000,
+        windowsHide: true,
+      },
       (err, stdout, stderr) => {
-        const line = stdout.split('\n').reverse().find((l) => l.startsWith('RESULTADO:'));
-        if (err && !line) return fail(new Error((stderr || err.message).trim().split('\n').pop() || 'falhou'));
+        const line = stdout
+          .split('\n')
+          .reverse()
+          .find((l) => l.startsWith('RESULTADO:'));
+        if (err && !line)
+          return fail(new Error((stderr || err.message).trim().split('\n').pop() || 'falhou'));
         ok({ result: line ? JSON.parse(line.slice('RESULTADO:'.length)) : null, log: stdout });
       },
     );
@@ -126,8 +144,14 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
   /** Verifica todas as contas IMAP. */
   async checkAll() {
     await this.load();
-    const accounts = await this.prisma.emailAccount.findMany({ where: { imapHost: { not: null } }, select: { id: true } });
-    for (const a of accounts) await this.check(a.id).catch((e) => this.log.warn(`Não consegui ver o espaço: ${(e as Error).message}`));
+    const accounts = await this.prisma.emailAccount.findMany({
+      where: { imapHost: { not: null } },
+      select: { id: true },
+    });
+    for (const a of accounts)
+      await this.check(a.id).catch((e) =>
+        this.log.warn(`Não consegui ver o espaço: ${(e as Error).message}`),
+      );
   }
 
   async check(accountId: string): Promise<QuotaState | null> {
@@ -172,9 +196,25 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
       const dest = this.archive.root;
       const exp = await runScript(['exportar', '--conta', s.address, '--destino', dest]);
       s.exported = { novos: Number(exp.result?.novos ?? 0), erros: Number(exp.result?.erros ?? 0) };
-      const sug = await runScript(['sugerir', '--conta', s.address, '--destino', dest, '--alvo', String(TARGET)]);
-      const r = sug.result as { corte: string | null; mensagens: number; bytes: number; depois: number } | null;
-      s.suggestion = r?.corte && r.mensagens > 0 ? { corte: r.corte, mensagens: r.mensagens, bytes: r.bytes, depois: r.depois } : null;
+      const sug = await runScript([
+        'sugerir',
+        '--conta',
+        s.address,
+        '--destino',
+        dest,
+        '--alvo',
+        String(TARGET),
+      ]);
+      const r = sug.result as {
+        corte: string | null;
+        mensagens: number;
+        bytes: number;
+        depois: number;
+      } | null;
+      s.suggestion =
+        r?.corte && r.mensagens > 0
+          ? { corte: r.corte, mensagens: r.mensagens, bytes: r.bytes, depois: r.depois }
+          : null;
       s.phase = s.suggestion ? 'ready' : 'error';
       s.message = s.suggestion ? null : 'Não encontrei mensagens guardadas que se possam apagar.';
       void this.archive.refresh(true).catch(() => undefined);
@@ -193,7 +233,12 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
     await this.load();
     const now = Date.now();
     return [...this.states.values()]
-      .filter((s) => s.userId === userId && s.percent >= LIMIT && !(s.snoozeUntil && Date.parse(s.snoozeUntil) > now))
+      .filter(
+        (s) =>
+          s.userId === userId &&
+          s.percent >= LIMIT &&
+          !(s.snoozeUntil && Date.parse(s.snoozeUntil) > now),
+      )
       .map(({ userId: _u, ...s }) => ({ ...s, limitPercent: LIMIT, target: TARGET }));
   }
 
@@ -216,7 +261,9 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
     await this.load();
     const s = this.own(userId, accountId);
     if (s.phase !== 'ready' || !s.suggestion || s.suggestion.corte !== corte) {
-      throw new BadRequestException('O aviso mudou entretanto. Atualize a página e confirme de novo.');
+      throw new BadRequestException(
+        'O aviso mudou entretanto. Atualize a página e confirme de novo.',
+      );
     }
     if (this.busy.has(accountId)) throw new BadRequestException('Já está a tratar desta caixa.');
     this.busy.add(accountId);
@@ -226,7 +273,17 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
       const dest = this.archive.root;
       // Volta a guardar o que tenha chegado entretanto e só depois apaga (o script recusa o que não estiver conferido).
       await runScript(['exportar', '--conta', s.address, '--destino', dest]);
-      const r = await runScript(['apagar', '--conta', s.address, '--destino', dest, '--antes-de', corte, '--confirmo', 'sim']);
+      const r = await runScript([
+        'apagar',
+        '--conta',
+        s.address,
+        '--destino',
+        dest,
+        '--antes-de',
+        corte,
+        '--confirmo',
+        'sim',
+      ]);
       const q = r.result?.quota as { usage?: number; limit?: number } | null;
       s.lastClean = {
         at: new Date().toISOString(),
@@ -234,7 +291,9 @@ export class QuotaService implements OnModuleInit, OnModuleDestroy {
         bytes: Number(r.result?.bytes ?? 0),
         percentDepois: q?.limit ? Math.round(((q.usage ?? 0) / q.limit) * 100) : null,
       };
-      this.log.log(`${s.address}: ${s.lastClean.apagadas} mensagens apagadas do servidor (guardadas no arquivo).`);
+      this.log.log(
+        `${s.address}: ${s.lastClean.apagadas} mensagens apagadas do servidor (guardadas no arquivo).`,
+      );
       if (s.lastClean.percentDepois !== null) s.percent = s.lastClean.percentDepois;
       s.phase = 'ok';
       s.suggestion = null;

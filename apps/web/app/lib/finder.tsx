@@ -94,7 +94,8 @@ const QUICK_DATES: { label: string; range: () => [string, string] }[] = [
 function when(isoDate: string) {
   const d = new Date(isoDate);
   const now = new Date();
-  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
+  if (d.toDateString() === now.toDateString())
+    return d.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' });
   return d.toLocaleDateString('pt-PT', {
     day: 'numeric',
     month: 'short',
@@ -103,7 +104,9 @@ function when(isoDate: string) {
 }
 
 function hasCriteria(f: FinderFilters) {
-  return Boolean(f.q.trim() || f.person.trim() || f.account || f.where || f.from || f.to || f.attachments);
+  return Boolean(
+    f.q.trim() || f.person.trim() || f.account || f.where || f.from || f.to || f.attachments,
+  );
 }
 
 export function Finder({
@@ -160,7 +163,9 @@ export function Finder({
     if (filters.to) p.set('to', filters.to);
     if (filters.attachments) p.set('attachments', '1');
     try {
-      const r = await api<{ total: number; results: Found[]; archive: ArchiveStatus }>(`/mail/search?${p.toString()}`);
+      const r = await api<{ total: number; results: Found[]; archive: ArchiveStatus }>(
+        `/mail/search?${p.toString()}`,
+      );
       if (mine !== seq.current) return;
       setResults(r.results);
       setTotal(r.total);
@@ -187,7 +192,8 @@ export function Finder({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [archive, results]);
 
-  const set = <K extends keyof FinderFilters>(k: K, v: FinderFilters[K]) => setF((old) => ({ ...old, [k]: v }));
+  const set = <K extends keyof FinderFilters>(k: K, v: FinderFilters[K]) =>
+    setF((old) => ({ ...old, [k]: v }));
   const quick = QUICK_DATES.findIndex((d) => {
     const [a, b] = d.range();
     return a === f.from && b === f.to;
@@ -220,11 +226,21 @@ export function Finder({
         </label>
         <div className="finder-scope">
           <label className="check small">
-            <input type="radio" name="scope" checked={f.scope === 'all'} onChange={() => set('scope', 'all')} />
+            <input
+              type="radio"
+              name="scope"
+              checked={f.scope === 'all'}
+              onChange={() => set('scope', 'all')}
+            />
             No assunto e no texto
           </label>
           <label className="check small">
-            <input type="radio" name="scope" checked={f.scope === 'subject'} onChange={() => set('scope', 'subject')} />
+            <input
+              type="radio"
+              name="scope"
+              checked={f.scope === 'subject'}
+              onChange={() => set('scope', 'subject')}
+            />
             Só no assunto
           </label>
         </div>
@@ -302,7 +318,11 @@ export function Finder({
 
         <div className="finder-actions">
           <label className="check">
-            <input type="checkbox" checked={f.attachments} onChange={(e) => set('attachments', e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={f.attachments}
+              onChange={(e) => set('attachments', e.target.checked)}
+            />
             📎 Só com anexos
           </label>
           <span style={{ flex: 1 }} />
@@ -333,8 +353,8 @@ export function Finder({
         )}
         {archive && !archive.ready && archive.total > 0 && (
           <div className="finder-prep">
-            A preparar o arquivo do OneDrive pela primeira vez: {archive.done} de {archive.total} mensagens. Os
-            resultados do arquivo vão aparecendo.
+            A preparar o arquivo do OneDrive pela primeira vez: {archive.done} de {archive.total}{' '}
+            mensagens. Os resultados do arquivo vão aparecendo.
           </div>
         )}
       </div>
@@ -342,18 +362,24 @@ export function Finder({
       <ul>
         {(results ?? []).map((m) => {
           const key = `${m.source}:${m.id}`;
-          const outgoing = m.folder === 'sent' || m.folder === 'drafts' || m.archiveKind === 'enviados';
+          const outgoing =
+            m.folder === 'sent' || m.folder === 'drafts' || m.archiveKind === 'enviados';
           return (
             <li
               key={key}
               className={`mail-row ${m.isRead ? '' : 'unread'} ${selectedKey === key ? 'selected' : ''}`}
               onClick={() => onOpen(m)}
             >
-              <span className="acc-bar" style={{ background: m.accountId ? colors.get(m.accountId) : '#94a3b8' }} />
+              <span
+                className="acc-bar"
+                style={{ background: m.accountId ? colors.get(m.accountId) : '#94a3b8' }}
+              />
               <div className="mail-row-main">
                 <div className="mail-row-top">
                   <span className="from">
-                    {outgoing ? `Para: ${m.toFirst ?? '—'}` : m.fromName || m.fromAddress || '(sem remetente)'}
+                    {outgoing
+                      ? `Para: ${m.toFirst ?? '—'}`
+                      : m.fromName || m.fromAddress || '(sem remetente)'}
                   </span>
                   <span className="date">{when(m.receivedAt)}</span>
                 </div>
@@ -393,7 +419,8 @@ interface ArchiveFull {
   html: string;
 }
 
-const fmtAddr = (a: { name?: string; address: string }) => (a.name ? `${a.name} <${a.address}>` : a.address);
+const fmtAddr = (a: { name?: string; address: string }) =>
+  a.name ? `${a.name} <${a.address}>` : a.address;
 
 /** Mensagem do arquivo do OneDrive: só para ler (o original está no ficheiro .eml). */
 export function ArchiveReader({
@@ -437,7 +464,8 @@ export function ArchiveReader({
     const fr = frame.current;
     const doc = fr?.contentDocument;
     const resize = () => {
-      if (fr && doc?.body) fr.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
+      if (fr && doc?.body)
+        fr.style.height = `${Math.max(200, doc.documentElement.scrollHeight + 20)}px`;
     };
     // Links clicáveis, sempre num separador novo.
     wireLinks(doc);
@@ -456,7 +484,8 @@ export function ArchiveReader({
 
   function writeTo() {
     if (!m) return;
-    const to = m.kind === 'enviados' ? m.to.map((a) => a.address).join(', ') : (m.fromAddress ?? '');
+    const to =
+      m.kind === 'enviados' ? m.to.map((a) => a.address).join(', ') : (m.fromAddress ?? '');
     const subject = /^(re|res|resp)\s*:/i.test(m.subject) ? m.subject : `RE: ${m.subject}`;
     setWriting({ accountId: accountId ?? '', to, cc: '', subject, html: '' });
   }
@@ -475,13 +504,26 @@ export function ArchiveReader({
         <button className="btn btn-back back" onClick={onBack}>
           ← Voltar
         </button>
-        <button className="btn btn-reply" onClick={writeTo} title="Escrever uma nova mensagem a esta pessoa">
+        <button
+          className="btn btn-reply"
+          onClick={writeTo}
+          title="Escrever uma nova mensagem a esta pessoa"
+        >
           ✎ Escrever a {m.kind === 'enviados' ? 'quem recebeu' : 'quem enviou'}
         </button>
-        <button className="btn btn-archive" onClick={() => void reveal()} title="Mostra o ficheiro na pasta do OneDrive">
+        <button
+          className="btn btn-archive"
+          onClick={() => void reveal()}
+          title="Mostra o ficheiro na pasta do OneDrive"
+        >
           📂 Mostrar no OneDrive
         </button>
-        <a className="btn btn-forward" href={`${base}/eml`} download title="Descarrega a mensagem (abre no Outlook)">
+        <a
+          className="btn btn-forward"
+          href={`${base}/eml`}
+          download
+          title="Descarrega a mensagem (abre no Outlook)"
+        >
           ⬇ Descarregar mensagem
         </a>
         <button
@@ -505,8 +547,10 @@ export function ArchiveReader({
         </button>
       </div>
       <div className="archive-note small">
-        🗂 Guardada no arquivo do OneDrive, em <strong>{m.kind === 'enviados' ? 'Enviados para' : 'Recebidos de'}</strong>
-        {m.person && <> › {m.person}</>}. Já não está no servidor de e-mail; aqui pode lê-la e guardar os anexos.
+        🗂 Guardada no arquivo do OneDrive, em{' '}
+        <strong>{m.kind === 'enviados' ? 'Enviados para' : 'Recebidos de'}</strong>
+        {m.person && <> › {m.person}</>}. Já não está no servidor de e-mail; aqui pode lê-la e
+        guardar os anexos.
       </div>
       {writing && (
         <Composer
@@ -550,7 +594,15 @@ export function ArchiveReader({
                   type="button"
                   className="att-thumb"
                   title={`Abrir ${a.filename}`}
-                  onClick={() => setViewer({ images: imgs, index: Math.max(0, imgs.findIndex((x) => x.name === a.filename)) })}
+                  onClick={() =>
+                    setViewer({
+                      images: imgs,
+                      index: Math.max(
+                        0,
+                        imgs.findIndex((x) => x.name === a.filename),
+                      ),
+                    })
+                  }
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={`${url}?ver=1`} alt="" loading="lazy" />

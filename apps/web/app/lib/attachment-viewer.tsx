@@ -60,7 +60,8 @@ const VIDEO_EXT = /\.(mp4|webm)$/i;
 async function detect(blob: Blob, a: { filename: string; contentType: string }): Promise<Kind> {
   const head = new Uint8Array(await blob.slice(0, 5).arrayBuffer());
   if (String.fromCharCode(...head) === '%PDF-') return 'pdf';
-  if (TEXT_EXT.test(a.filename) || /^text\/(plain|csv|calendar|vcard)/i.test(a.contentType)) return 'text';
+  if (TEXT_EXT.test(a.filename) || /^text\/(plain|csv|calendar|vcard)/i.test(a.contentType))
+    return 'text';
   if (AUDIO_EXT.test(a.filename) || /^audio\//i.test(a.contentType)) return 'audio';
   if (VIDEO_EXT.test(a.filename) || /^video\/(mp4|webm)/i.test(a.contentType)) return 'video';
   return 'none';
@@ -82,7 +83,8 @@ const MIME: Record<Kind, string> = {
 };
 
 /** Documentos que o e-Connecta pode abrir no programa do computador (igual à lista do servidor). */
-const LOCAL_OPEN = /\.(docx?|dotx|rtf|odt|xlsx?|xltx|csv|ods|pptx?|ppsx|odp|pdf|txt|docm|xlsm|pptm)$/i;
+const LOCAL_OPEN =
+  /\.(docx?|dotx|rtf|odt|xlsx?|xltx|csv|ods|pptx?|ppsx|odp|pdf|txt|docm|xlsm|pptm)$/i;
 
 function programName(filename: string): string {
   if (/\.(docx?|dotx|rtf|odt|docm)$/i.test(filename)) return 'Word';
@@ -122,7 +124,9 @@ export function AttachmentViewer({
         setKind(k);
         if (k === 'text') setText(await readText(b));
         else if (k !== 'none') {
-          const typed = new Blob([b], { type: k === 'audio' || k === 'video' ? attachment.contentType || MIME[k] : MIME[k] });
+          const typed = new Blob([b], {
+            type: k === 'audio' || k === 'video' ? attachment.contentType || MIME[k] : MIME[k],
+          });
           objUrl = URL.createObjectURL(typed);
           setView(objUrl);
         }
@@ -174,16 +178,29 @@ export function AttachmentViewer({
   }
 
   return (
-    <div className="viewer" role="dialog" aria-label={`Anexo ${attachment.filename}`} onClick={onClose}>
+    <div
+      className="viewer"
+      role="dialog"
+      aria-label={`Anexo ${attachment.filename}`}
+      onClick={onClose}
+    >
       <div className="viewer-bar" onClick={(e) => e.stopPropagation()}>
         <span className="viewer-name">📎 {attachment.filename}</span>
         <div style={{ display: 'flex', gap: 8 }}>
           {canOpen && (
-            <button className="btn btn-forward" disabled={opening} onClick={() => void openInProgram()}>
+            <button
+              className="btn btn-forward"
+              disabled={opening}
+              onClick={() => void openInProgram()}
+            >
               {opening ? 'A abrir…' : `📄 Abrir no ${program}`}
             </button>
           )}
-          <button className="btn btn-archive" disabled={saving || (!blob && !error)} onClick={() => void save()}>
+          <button
+            className="btn btn-archive"
+            disabled={saving || (!blob && !error)}
+            onClick={() => void save()}
+          >
             {saving ? 'A guardar…' : '💾 Guardar como…'}
           </button>
           <button className="btn btn-trash" onClick={onClose}>
@@ -203,15 +220,19 @@ export function AttachmentViewer({
         ) : kind === 'audio' && view ? (
           <audio controls src={view} style={{ margin: 'auto', display: 'block' }} />
         ) : kind === 'video' && view ? (
-          <video controls src={view} style={{ maxWidth: '100%', maxHeight: '100%', margin: 'auto', display: 'block' }} />
+          <video
+            controls
+            src={view}
+            style={{ maxWidth: '100%', maxHeight: '100%', margin: 'auto', display: 'block' }}
+          />
         ) : (
           <div className="att-view-msg">
             {canOpen ? (
               <p>
                 Este ficheiro não pode ser mostrado dentro do e-Connecta.
                 <br />
-                Carregue em <strong>Abrir no {program}</strong> para o ver, ou em <strong>Guardar como…</strong> para o
-                guardar numa pasta.
+                Carregue em <strong>Abrir no {program}</strong> para o ver, ou em{' '}
+                <strong>Guardar como…</strong> para o guardar numa pasta.
               </p>
             ) : (
               <p>
@@ -222,11 +243,19 @@ export function AttachmentViewer({
             )}
             <div style={{ display: 'flex', gap: 8, justifyContent: 'center' }}>
               {canOpen && (
-                <button className="btn btn-forward" disabled={opening} onClick={() => void openInProgram()}>
+                <button
+                  className="btn btn-forward"
+                  disabled={opening}
+                  onClick={() => void openInProgram()}
+                >
                   {opening ? 'A abrir…' : `📄 Abrir no ${program}`}
                 </button>
               )}
-              <button className="btn btn-archive" disabled={saving || !blob} onClick={() => void save()}>
+              <button
+                className="btn btn-archive"
+                disabled={saving || !blob}
+                onClick={() => void save()}
+              >
                 💾 Guardar como…
               </button>
             </div>

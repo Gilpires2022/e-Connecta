@@ -2,14 +2,14 @@
 
 Estrutura e regras: secções 1 e 13 do [documento geral v1.3](../product/documento-geral.md).
 
-| Produto | Estado | Data | Pasta |
-|---|---|---|---|
-| Superhuman | Concluído (proposta de decisões) | 2026-10-14 | [superhuman/](superhuman/overview.md) |
-| Thunderbird | Concluído (proposta de decisões) | 2026-10-14 | [thunderbird/](thunderbird/overview.md) |
-| Mailspring | Por fazer | — | — |
-| ClickUp (desktop 3.5.402 / plataforma 4.0) | Concluído (decisões aceites, v1.3) | 2026-10-29 | [clickup/](clickup/overview.md) |
-| Plane | Por fazer | — | — |
-| Vikunja | Por fazer | — | — |
+| Produto                                    | Estado                             | Data       | Pasta                                   |
+| ------------------------------------------ | ---------------------------------- | ---------- | --------------------------------------- |
+| Superhuman                                 | Concluído (proposta de decisões)   | 2026-10-14 | [superhuman/](superhuman/overview.md)   |
+| Thunderbird                                | Concluído (proposta de decisões)   | 2026-10-14 | [thunderbird/](thunderbird/overview.md) |
+| Mailspring                                 | Por fazer                          | —          | —                                       |
+| ClickUp (desktop 3.5.402 / plataforma 4.0) | Concluído (decisões aceites, v1.3) | 2026-10-29 | [clickup/](clickup/overview.md)         |
+| Plane                                      | Por fazer                          | —          | —                                       |
+| Vikunja                                    | Por fazer                          | —          | —                                       |
 
 Só fontes públicas. Sem cópia de código fechado, design, ícones, marcas ou textos.
 

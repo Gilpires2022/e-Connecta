@@ -13,25 +13,25 @@ Há três níveis. O e-Connecta usa sempre o primeiro que estiver disponível.
 
 ### 1. Abrir no Office (edição completa)
 
-| Plataforma | Como |
-|---|---|
-| **Desktop (Tauri)** | O anexo é gravado na cache da app e aberto com a aplicação predefinida do sistema (Word, Excel ou PowerPoint instalados), através do plugin oficial `opener` do Tauri. Também há "Guardar como" e "Abrir localização do ficheiro". |
-| **Web** | O anexo é enviado para o OneDrive em `Correio/<conta>/Anexos/`, pasta que já faz parte do arquivo (secção 9 da v1.2), e aberto no Office para a web através do `webUrl` do item. Funciona com a conta pessoal `gilpires@hotmail.com`. |
+| Plataforma          | Como                                                                                                                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Desktop (Tauri)** | O anexo é gravado na cache da app e aberto com a aplicação predefinida do sistema (Word, Excel ou PowerPoint instalados), através do plugin oficial `opener` do Tauri. Também há "Guardar como" e "Abrir localização do ficheiro".    |
+| **Web**             | O anexo é enviado para o OneDrive em `Correio/<conta>/Anexos/`, pasta que já faz parte do arquivo (secção 9 da v1.2), e aberto no Office para a web através do `webUrl` do item. Funciona com a conta pessoal `gilpires@hotmail.com`. |
 
 ### 2. Pré-visualização dentro do e-Connecta (sem sair da app)
 
-| Formato | Motor principal | Alternativa sem Microsoft |
-|---|---|---|
-| docx | Graph: `GET /me/drive/items/{id}/content?format=pdf`, mostrado com pdf.js | `docx-preview` (Apache-2.0) |
-| xlsx | SheetJS Community Edition (Apache-2.0), em tabela HTML, só leitura | Graph `format=pdf` para impressão fiel |
-| pptx | Graph `format=pdf` (diapositivos em PDF) | Sem pré-visualização local (mostra só "Abrir") |
-| csv | Leitura local em tabela (SheetJS / parser CSV) | — |
-| doc, xls, ppt | **MVP: sem pré-visualização**, só descarregar e abrir externamente (v1.2). Fase 2: Graph `format=pdf` | — |
-| docm, xlsm, pptm | Assinalados como "contém macros". Pré-visualização sem macros; o e-Connecta nunca as executa | — |
-| Protegidos por palavra-passe | Sem pré-visualização; abertos externamente (v1.2) | — |
-| txt | Leitura local com deteção de codificação (UTF-8, Windows-1252, ISO-8859-1) | — |
-| html | DOMPurify (Apache-2.0/MPL-2.0) e `iframe` com `sandbox`, sem scripts e com imagens tratadas como no [ADR-002](adr-002-imagens-na-rececao.md) | — |
-| pdf | pdf.js (Apache-2.0) | — |
+| Formato                      | Motor principal                                                                                                                              | Alternativa sem Microsoft                      |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| docx                         | Graph: `GET /me/drive/items/{id}/content?format=pdf`, mostrado com pdf.js                                                                    | `docx-preview` (Apache-2.0)                    |
+| xlsx                         | SheetJS Community Edition (Apache-2.0), em tabela HTML, só leitura                                                                           | Graph `format=pdf` para impressão fiel         |
+| pptx                         | Graph `format=pdf` (diapositivos em PDF)                                                                                                     | Sem pré-visualização local (mostra só "Abrir") |
+| csv                          | Leitura local em tabela (SheetJS / parser CSV)                                                                                               | —                                              |
+| doc, xls, ppt                | **MVP: sem pré-visualização**, só descarregar e abrir externamente (v1.2). Fase 2: Graph `format=pdf`                                        | —                                              |
+| docm, xlsm, pptm             | Assinalados como "contém macros". Pré-visualização sem macros; o e-Connecta nunca as executa                                                 | —                                              |
+| Protegidos por palavra-passe | Sem pré-visualização; abertos externamente (v1.2)                                                                                            | —                                              |
+| txt                          | Leitura local com deteção de codificação (UTF-8, Windows-1252, ISO-8859-1)                                                                   | —                                              |
+| html                         | DOMPurify (Apache-2.0/MPL-2.0) e `iframe` com `sandbox`, sem scripts e com imagens tratadas como no [ADR-002](adr-002-imagens-na-rececao.md) | —                                              |
+| pdf                          | pdf.js (Apache-2.0)                                                                                                                          | —                                              |
 
 A conversão para PDF pelo Graph aceita docx, pptx, xlsx e também os formatos antigos (previstos para a Fase 2). Funciona com OneDrive pessoal e empresarial, com a permissão delegada `Files.Read`. Fonte: https://learn.microsoft.com/en-us/graph/api/driveitem-get-content-format
 

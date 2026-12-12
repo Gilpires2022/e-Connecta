@@ -7,7 +7,13 @@ import { Agent, setGlobalDispatcher } from 'undici';
  * Trocar o "dispatcher" global fecha essas ligações e obriga a abrir ligações novas.
  */
 export function resetNetwork(): void {
-  setGlobalDispatcher(new Agent({ keepAliveTimeout: 10_000, keepAliveMaxTimeout: 60_000, connect: { timeout: 20_000 } }));
+  setGlobalDispatcher(
+    new Agent({
+      keepAliveTimeout: 10_000,
+      keepAliveMaxTimeout: 60_000,
+      connect: { timeout: 20_000 },
+    }),
+  );
 }
 
 const NETWORK_CODES = new Set([

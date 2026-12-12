@@ -1,4 +1,5 @@
 # Connecta — Documento Geral do Projeto
+
 **Versão:** 1.0
 **Objetivo:** Plataforma própria de produtividade, e-mail unificado, tarefas, projetos, calendário, contactos e arquivo no OneDrive.
 
@@ -32,26 +33,26 @@ O **Connecta** será uma central de trabalho pessoal e profissional que reúne:
 
 O primeiro lançamento abrangerá:
 
-| Plataforma | Tecnologia sugerida | Objetivo |
-|---|---|---|
-| Web | Next.js + React + TypeScript | Acesso por browser |
-| Desktop | Tauri + React + TypeScript | Windows, macOS e Linux |
-| Backend/API | NestJS ou Supabase | Autenticação, sincronização e regras |
-| Base de dados | PostgreSQL | Dados estruturados e índices |
-| Fila de tarefas | Redis + BullMQ | Sincronização de e-mails e OneDrive |
-| Ficheiros | OneDrive via Microsoft Graph | Arquivo de e-mails e anexos |
+| Plataforma      | Tecnologia sugerida          | Objetivo                             |
+| --------------- | ---------------------------- | ------------------------------------ |
+| Web             | Next.js + React + TypeScript | Acesso por browser                   |
+| Desktop         | Tauri + React + TypeScript   | Windows, macOS e Linux               |
+| Backend/API     | NestJS ou Supabase           | Autenticação, sincronização e regras |
+| Base de dados   | PostgreSQL                   | Dados estruturados e índices         |
+| Fila de tarefas | Redis + BullMQ               | Sincronização de e-mails e OneDrive  |
+| Ficheiros       | OneDrive via Microsoft Graph | Arquivo de e-mails e anexos          |
 
 ---
 
 ## 3. Contas de e-mail
 
-| Conta | Tipo | Integração |
-|---|---|---|
-| `gilpires@hotmail.com` | Outlook.com | Microsoft Graph + OAuth 2.0 |
-| `27817@stu.ipbeja.pt` | Microsoft 365 / IPBeja | Microsoft Graph + OAuth 2.0 |
-| `gil.tangará@gmail.com` | Gmail | Gmail API + OAuth 2.0 |
-| `gilberto.pires@grupolampreia.com` | Webmail | IMAP/SMTP via SSL/TLS |
-| `gilberto.pires@biosphere.pt` | cPanel/Webmail | IMAP/SMTP via SSL/TLS |
+| Conta                              | Tipo                   | Integração                  |
+| ---------------------------------- | ---------------------- | --------------------------- |
+| `gilpires@hotmail.com`             | Outlook.com            | Microsoft Graph + OAuth 2.0 |
+| `27817@stu.ipbeja.pt`              | Microsoft 365 / IPBeja | Microsoft Graph + OAuth 2.0 |
+| `gil.tangará@gmail.com`            | Gmail                  | Gmail API + OAuth 2.0       |
+| `gilberto.pires@grupolampreia.com` | Webmail                | IMAP/SMTP via SSL/TLS       |
+| `gilberto.pires@biosphere.pt`      | cPanel/Webmail         | IMAP/SMTP via SSL/TLS       |
 
 ### 3.1 Biosphere
 
@@ -206,13 +207,13 @@ Cada endereço terá modelos independentes, aplicados automaticamente em:
 
 O utilizador poderá trocar ou editar a assinatura antes de enviar, sem alterar obrigatoriamente o modelo guardado.
 
-| E-mail | Assinatura base |
-|---|---|
-| `gilpires@hotmail.com` | Pessoal |
-| `gil.tangará@gmail.com` | Igual à pessoal |
-| `gilberto.pires@grupolampreia.com` | Grupo Lampreia |
-| `27817@stu.ipbeja.pt` | Mestrado |
-| `gilberto.pires@biosphere.pt` | Pessoal com endereço Biosphere |
+| E-mail                             | Assinatura base                |
+| ---------------------------------- | ------------------------------ |
+| `gilpires@hotmail.com`             | Pessoal                        |
+| `gil.tangará@gmail.com`            | Igual à pessoal                |
+| `gilberto.pires@grupolampreia.com` | Grupo Lampreia                 |
+| `27817@stu.ipbeja.pt`              | Mestrado                       |
+| `gilberto.pires@biosphere.pt`      | Pessoal com endereço Biosphere |
 
 ### 5.1 Pessoal — Hotmail e Gmail
 
@@ -349,19 +350,19 @@ Não permitido:
 
 ### 7.3 Produtos de referência
 
-| Referência | Área analisada | Resultado esperado |
-|---|---|---|
-| Superhuman | Fluxo rápido de e-mail, atalhos, snooze, follow-up, IA e pesquisa | Especificação de produtividade no Connecta Mail |
-| Thunderbird | IMAP/SMTP, MIME, pastas, certificados, assinaturas e múltiplas contas | Requisitos técnicos de compatibilidade |
-| Mailspring | Caixa unificada, composição, pesquisa e desktop | Referência de navegação multi-conta |
-| Roundcube | Webmail IMAP e gestão de pastas | Casos de teste de IMAP |
-| Nextcloud Mail | E-mail integrado com calendário e contactos | Integração produtividade/comunicação |
-| ClickUp | Organização de trabalho, vistas e dashboard | Estrutura de tarefas e projetos |
-| Plane | Kanban, ciclos e fluxo de projetos | Referência para gestão visual |
-| Vikunja | Listas, etiquetas, API e tarefas | Modelo simples para MVP |
-| AppFlowy | Espaços de trabalho, documentos e colaboração | Referência de arquitetura e UX |
-| OpenProject | Planeamento, permissões e relatórios | Referência empresarial |
-| Laravel Ecosystem | Organização visual por módulos/produtos | Inspiração para comunicar o ecossistema Connecta |
+| Referência        | Área analisada                                                        | Resultado esperado                               |
+| ----------------- | --------------------------------------------------------------------- | ------------------------------------------------ |
+| Superhuman        | Fluxo rápido de e-mail, atalhos, snooze, follow-up, IA e pesquisa     | Especificação de produtividade no Connecta Mail  |
+| Thunderbird       | IMAP/SMTP, MIME, pastas, certificados, assinaturas e múltiplas contas | Requisitos técnicos de compatibilidade           |
+| Mailspring        | Caixa unificada, composição, pesquisa e desktop                       | Referência de navegação multi-conta              |
+| Roundcube         | Webmail IMAP e gestão de pastas                                       | Casos de teste de IMAP                           |
+| Nextcloud Mail    | E-mail integrado com calendário e contactos                           | Integração produtividade/comunicação             |
+| ClickUp           | Organização de trabalho, vistas e dashboard                           | Estrutura de tarefas e projetos                  |
+| Plane             | Kanban, ciclos e fluxo de projetos                                    | Referência para gestão visual                    |
+| Vikunja           | Listas, etiquetas, API e tarefas                                      | Modelo simples para MVP                          |
+| AppFlowy          | Espaços de trabalho, documentos e colaboração                         | Referência de arquitetura e UX                   |
+| OpenProject       | Planeamento, permissões e relatórios                                  | Referência empresarial                           |
+| Laravel Ecosystem | Organização visual por módulos/produtos                               | Inspiração para comunicar o ecossistema Connecta |
 
 ---
 
@@ -371,23 +372,23 @@ O Superhuman será avaliado funcionalmente a partir do site, demonstrações pú
 
 ### Funcionalidades a observar
 
-| Função | Implementação própria no Connecta |
-|---|---|
-| Velocidade de navegação | Atalhos, carregamento progressivo e cache local |
-| Command palette | Comando global com pesquisa e ações |
-| Caixa de entrada unificada | Consolidação das cinco contas |
-| Split Inbox | Filtros, categorias e prioridades configuráveis |
-| Snooze | Adiar e-mails até data/hora/contexto |
-| Follow-up | Lembrar mensagens sem resposta |
-| Send later | Agendar envio |
-| Undo send | Janela de cancelamento antes do envio efetivo |
-| Reminders | Lembretes para responder |
-| Snippets | Modelos rápidos de texto e respostas |
-| Pesquisa | Pesquisa por remetente, assunto, conteúdo, anexo e conta |
-| IA de escrita | Opcional, com consentimento |
-| Resumos | Opcional, para threads extensas |
-| Read status | Apenas onde tecnicamente suportado e legalmente autorizado |
-| Bloqueio de tracking | Controlo de imagens remotas e rastreadores |
+| Função                     | Implementação própria no Connecta                          |
+| -------------------------- | ---------------------------------------------------------- |
+| Velocidade de navegação    | Atalhos, carregamento progressivo e cache local            |
+| Command palette            | Comando global com pesquisa e ações                        |
+| Caixa de entrada unificada | Consolidação das cinco contas                              |
+| Split Inbox                | Filtros, categorias e prioridades configuráveis            |
+| Snooze                     | Adiar e-mails até data/hora/contexto                       |
+| Follow-up                  | Lembrar mensagens sem resposta                             |
+| Send later                 | Agendar envio                                              |
+| Undo send                  | Janela de cancelamento antes do envio efetivo              |
+| Reminders                  | Lembretes para responder                                   |
+| Snippets                   | Modelos rápidos de texto e respostas                       |
+| Pesquisa                   | Pesquisa por remetente, assunto, conteúdo, anexo e conta   |
+| IA de escrita              | Opcional, com consentimento                                |
+| Resumos                    | Opcional, para threads extensas                            |
+| Read status                | Apenas onde tecnicamente suportado e legalmente autorizado |
+| Bloqueio de tracking       | Controlo de imagens remotas e rastreadores                 |
 
 ### Casos de uso a adotar
 

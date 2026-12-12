@@ -1,9 +1,9 @@
 # Thunderbird — Notas legais e de licença
 
-| Campo | Registo |
-|---|---|
-| **Licença do código** | Mozilla Public License 2.0 (MPL-2.0) |
-| **Marca** | "Thunderbird", "Mozilla" e logótipos são marcas registadas; não cobertas pela MPL |
+| Campo                   | Registo                                                                                         |
+| ----------------------- | ----------------------------------------------------------------------------------------------- |
+| **Licença do código**   | Mozilla Public License 2.0 (MPL-2.0)                                                            |
+| **Marca**               | "Thunderbird", "Mozilla" e logótipos são marcas registadas; não cobertas pela MPL               |
 | **Risco legal/licença** | Baixo para estudo e observação; médio se for copiado código para o e-Connecta sem cumprir a MPL |
 
 ## O que a MPL-2.0 implica (resumo, não é parecer jurídico)

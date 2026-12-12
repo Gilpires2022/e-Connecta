@@ -50,8 +50,17 @@ export function providerConfig(id: OAuthProviderId): ProviderConfig {
       redirectUri: env('GOOGLE_REDIRECT_URI') || 'http://localhost:4000/auth/google/callback',
       // gmail.modify: ler, organizar e enviar (sem apagar definitivamente).
       // calendar.events: ler e criar compromissos no Google Calendar.
-      scopes: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.modify', 'https://www.googleapis.com/auth/calendar.events'],
-      extraAuthParams: { access_type: 'offline', prompt: 'consent', include_granted_scopes: 'true' },
+      scopes: [
+        'openid',
+        'email',
+        'https://www.googleapis.com/auth/gmail.modify',
+        'https://www.googleapis.com/auth/calendar.events',
+      ],
+      extraAuthParams: {
+        access_type: 'offline',
+        prompt: 'consent',
+        include_granted_scopes: 'true',
+      },
     };
   }
   const tenant = env('MICROSOFT_TENANT_ID') || 'common';
@@ -111,7 +120,10 @@ interface TokenResponse {
   error_description?: string;
 }
 
-async function tokenRequest(id: OAuthProviderId, body: Record<string, string>): Promise<TokenResponse> {
+async function tokenRequest(
+  id: OAuthProviderId,
+  body: Record<string, string>,
+): Promise<TokenResponse> {
   const c = providerConfig(id);
   const res = await fetch(c.tokenUrl, {
     method: 'POST',
@@ -125,7 +137,11 @@ async function tokenRequest(id: OAuthProviderId, body: Record<string, string>): 
   return data;
 }
 
-export async function exchangeCode(id: OAuthProviderId, code: string, verifier: string): Promise<OAuthTokens> {
+export async function exchangeCode(
+  id: OAuthProviderId,
+  code: string,
+  verifier: string,
+): Promise<OAuthTokens> {
   const c = providerConfig(id);
   const data = await tokenRequest(id, {
     grant_type: 'authorization_code',
@@ -134,14 +150,20 @@ export async function exchangeCode(id: OAuthProviderId, code: string, verifier: 
     code_verifier: verifier,
   });
   // O Google deixa desmarcar permissões no ecrã de consentimento. Sem a do Gmail, não há nada a fazer.
-  if (id === 'google' && data.scope && !data.scope.split(' ').includes('https://www.googleapis.com/auth/gmail.modify')) {
+  if (
+    id === 'google' &&
+    data.scope &&
+    !data.scope.split(' ').includes('https://www.googleapis.com/auth/gmail.modify')
+  ) {
     throw new Error(
       'O Google não deu acesso ao Gmail: a caixa de permissão do Gmail (ler, escrever e enviar emails) ' +
         'ficou desmarcada. Clique em Ligar de novo e marque todas as caixas antes de Continuar.',
     );
   }
   if (!data.refresh_token) {
-    throw new Error('O fornecedor não devolveu autorização permanente (refresh token). Tente ligar a conta de novo.');
+    throw new Error(
+      'O fornecedor não devolveu autorização permanente (refresh token). Tente ligar a conta de novo.',
+    );
   }
   return {
     accessToken: data.access_token!,
@@ -150,8 +172,14 @@ export async function exchangeCode(id: OAuthProviderId, code: string, verifier: 
   };
 }
 
-export async function refreshTokens(id: OAuthProviderId, tokens: OAuthTokens): Promise<OAuthTokens> {
-  const data = await tokenRequest(id, { grant_type: 'refresh_token', refresh_token: tokens.refreshToken });
+export async function refreshTokens(
+  id: OAuthProviderId,
+  tokens: OAuthTokens,
+): Promise<OAuthTokens> {
+  const data = await tokenRequest(id, {
+    grant_type: 'refresh_token',
+    refresh_token: tokens.refreshToken,
+  });
   return {
     accessToken: data.access_token!,
     // A Microsoft roda o refresh token; a Google normalmente mantém o mesmo.
@@ -169,12 +197,16 @@ export async function fetchProfile(
   if (id === 'google') {
     const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers });
     const data = (await res.json()) as { emailAddress?: string; error?: { message?: string } };
-    if (!res.ok || !data.emailAddress) throw new Error(data.error?.message ?? 'Não foi possível ler o perfil do Gmail.');
+    if (!res.ok || !data.emailAddress)
+      throw new Error(data.error?.message ?? 'Não foi possível ler o perfil do Gmail.');
     return { address: data.emailAddress.toLowerCase() };
   }
-  const res = await fetch('https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName', {
-    headers,
-  });
+  const res = await fetch(
+    'https://graph.microsoft.com/v1.0/me?$select=displayName,mail,userPrincipalName',
+    {
+      headers,
+    },
+  );
   const data = (await res.json()) as {
     displayName?: string;
     mail?: string;
@@ -182,7 +214,8 @@ export async function fetchProfile(
     error?: { message?: string };
   };
   const address = data.mail || data.userPrincipalName;
-  if (!res.ok || !address) throw new Error(data.error?.message ?? 'Não foi possível ler o perfil da Microsoft.');
+  if (!res.ok || !address)
+    throw new Error(data.error?.message ?? 'Não foi possível ler o perfil da Microsoft.');
   return { address: address.toLowerCase(), displayName: data.displayName };
 }
 

@@ -62,7 +62,11 @@ function esc(s: string) {
 }
 
 /** HTML da assinatura. `imgSrc` decide o endereço de cada logótipo (cid: no envio, /api/... no ecrã). */
-export function signatureHtml(text: string, images: SignatureImageRef[], imgSrc: (id: string) => string): string {
+export function signatureHtml(
+  text: string,
+  images: SignatureImageRef[],
+  imgSrc: (id: string) => string,
+): string {
   const lines = esc(text).replace(/\n/g, '<br>');
   const imgs = images
     .map(
@@ -81,7 +85,9 @@ export class SignaturesService {
   private async ensureDefaults(userId: string) {
     if (await this.prisma.signature.count({ where: { userId } })) return;
     for (const d of DEFAULTS) {
-      const sig = await this.prisma.signature.create({ data: { userId, name: d.name, text: d.text } });
+      const sig = await this.prisma.signature.create({
+        data: { userId, name: d.name, text: d.text },
+      });
       await this.prisma.emailAccount.updateMany({
         where: { userId, address: { in: d.accounts }, defaultSignatureId: null },
         data: { defaultSignatureId: sig.id },
@@ -120,13 +126,17 @@ export class SignaturesService {
 
   private parse(body: Record<string, unknown>) {
     const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
-    const text = typeof body.text === 'string' ? body.text.replace(/\r\n/g, '\n').slice(0, 4000) : '';
+    const text =
+      typeof body.text === 'string' ? body.text.replace(/\r\n/g, '\n').slice(0, 4000) : '';
     if (!name) throw new BadRequestException('Dê um nome à assinatura.');
     const images = Array.isArray(body.images)
       ? (body.images as unknown[])
           .map((i) => i as { id?: unknown; width?: unknown })
           .filter((i) => typeof i.id === 'string')
-          .map((i) => ({ id: i.id as string, width: Math.min(400, Math.max(20, Number(i.width) || 120)) }))
+          .map((i) => ({
+            id: i.id as string,
+            width: Math.min(400, Math.max(20, Number(i.width) || 120)),
+          }))
           .slice(0, 6)
       : [];
     return { name, text, images };
@@ -134,15 +144,23 @@ export class SignaturesService {
 
   private async checkImages(userId: string, images: SignatureImageRef[]) {
     if (!images.length) return;
-    const n = await this.prisma.signatureImage.count({ where: { userId, id: { in: images.map((i) => i.id) } } });
-    if (n !== new Set(images.map((i) => i.id)).size) throw new BadRequestException('Imagem de assinatura inválida.');
+    const n = await this.prisma.signatureImage.count({
+      where: { userId, id: { in: images.map((i) => i.id) } },
+    });
+    if (n !== new Set(images.map((i) => i.id)).size)
+      throw new BadRequestException('Imagem de assinatura inválida.');
   }
 
   async create(userId: string, body: Record<string, unknown>) {
     const d = this.parse(body);
     await this.checkImages(userId, d.images);
     const s = await this.prisma.signature.create({
-      data: { userId, name: d.name, text: d.text, images: d.images as unknown as Prisma.InputJsonValue },
+      data: {
+        userId,
+        name: d.name,
+        text: d.text,
+        images: d.images as unknown as Prisma.InputJsonValue,
+      },
     });
     return this.get(userId, s.id);
   }
@@ -177,7 +195,8 @@ export class SignaturesService {
 
   async addImage(userId: string, file: Express.Multer.File | undefined) {
     if (!file) throw new BadRequestException('Escolha uma imagem.');
-    if (!IMAGE_TYPES.has(file.mimetype)) throw new BadRequestException('Use uma imagem PNG, JPG, GIF ou WebP.');
+    if (!IMAGE_TYPES.has(file.mimetype))
+      throw new BadRequestException('Use uma imagem PNG, JPG, GIF ou WebP.');
     if (file.size > MAX_IMAGE) throw new BadRequestException('A imagem tem de ter menos de 1 MB.');
     const img = await this.prisma.signatureImage.create({
       data: {
@@ -205,7 +224,9 @@ export class SignaturesService {
     }
     const s = await this.get(userId, signatureId);
     const files = s.images.length
-      ? await this.prisma.signatureImage.findMany({ where: { userId, id: { in: s.images.map((i) => i.id) } } })
+      ? await this.prisma.signatureImage.findMany({
+          where: { userId, id: { in: s.images.map((i) => i.id) } },
+        })
       : [];
     return {
       text: typeof textOverride === 'string' ? textOverride : s.text,

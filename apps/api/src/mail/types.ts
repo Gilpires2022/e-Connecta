@@ -93,7 +93,11 @@ export interface MailProvider {
 export const MAX_INLINE_BYTES = 3 * 1024 * 1024;
 
 /** Corre tarefas com no máximo `limit` em paralelo. */
-export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+export async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
   const out: R[] = new Array(items.length);
   let next = 0;
   async function worker() {

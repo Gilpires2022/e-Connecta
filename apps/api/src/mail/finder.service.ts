@@ -60,8 +60,17 @@ function personTerms(p: string | undefined): { email?: string; words: string[] }
   return { words: terms(p.replace(/[()<>"',;]/g, ' ')) };
 }
 
-function peopleText(fromName: string | null, fromAddress: string | null, to: Address[], cc: Address[]) {
-  return norm([fromName, fromAddress, ...[...to, ...cc].flatMap((a) => [a.name, a.address])].filter(Boolean).join(' '));
+function peopleText(
+  fromName: string | null,
+  fromAddress: string | null,
+  to: Address[],
+  cc: Address[],
+) {
+  return norm(
+    [fromName, fromAddress, ...[...to, ...cc].flatMap((a) => [a.name, a.address])]
+      .filter(Boolean)
+      .join(' '),
+  );
 }
 
 /** Palavras "começadas por": "form" encontra "formação", mas "formacoes" já não encontra "informações". */
@@ -100,7 +109,10 @@ export class FinderService {
     const wantDb = !where.startsWith('arquivo');
     const wantArchive = where === '' || where.startsWith('arquivo');
 
-    const accounts = await this.prisma.emailAccount.findMany({ where: { userId }, select: { id: true, address: true } });
+    const accounts = await this.prisma.emailAccount.findMany({
+      where: { userId },
+      select: { id: true, address: true },
+    });
     const account = o.accountId ? accounts.find((a) => a.id === o.accountId) : undefined;
 
     const results: FoundItem[] = [];
@@ -138,15 +150,28 @@ export class FinderService {
         ...(folder ? { folder } : {}),
         ...(o.accountId ? { accountId: o.accountId } : {}),
         ...(o.attachments ? { hasAttachments: true } : {}),
-        ...(from || to ? { receivedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } } : {}),
+        ...(from || to
+          ? { receivedAt: { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) } }
+          : {}),
       };
       const rows = await this.prisma.emailMessage.findMany({
         where: dbWhere,
         orderBy: { receivedAt: 'desc' },
         take: ids ? 3000 : LIMIT,
         select: {
-          id: true, accountId: true, folder: true, fromName: true, fromAddress: true, toList: true, ccList: true,
-          subject: true, snippet: true, receivedAt: true, hasAttachments: true, isRead: true, messageIdHeader: true,
+          id: true,
+          accountId: true,
+          folder: true,
+          fromName: true,
+          fromAddress: true,
+          toList: true,
+          ccList: true,
+          subject: true,
+          snippet: true,
+          receivedAt: true,
+          hasAttachments: true,
+          isRead: true,
+          messageIdHeader: true,
           account: { select: { address: true } },
         },
       });
@@ -157,7 +182,11 @@ export class FinderService {
           const subj = norm(m.subject);
           if (!words.every((w) => has(subj, w))) continue;
         }
-        if ((pt.email || pt.words.length) && !personMatches(pt, peopleText(m.fromName, m.fromAddress, toL, ccL))) continue;
+        if (
+          (pt.email || pt.words.length) &&
+          !personMatches(pt, peopleText(m.fromName, m.fromAddress, toL, ccL))
+        )
+          continue;
         if (m.messageIdHeader) seenIds.add(m.messageIdHeader.toLowerCase());
         seenKeys.add(keyOf(m.subject, m.receivedAt));
         const t = toL[0];
@@ -187,7 +216,8 @@ export class FinderService {
       const addrs = accounts.map((a) => a.address.toLowerCase());
       // A que conta pertence cada mensagem do arquivo: a conta que aparece no remetente ou nos destinatários.
       const owner = (e: ArchiveEntry): string | null => {
-        const inMsg = e.kind === 'enviados' ? [e.fromAddress] : [...e.to, ...e.cc].map((a) => a.address);
+        const inMsg =
+          e.kind === 'enviados' ? [e.fromAddress] : [...e.to, ...e.cc].map((a) => a.address);
         return addrs.find((a) => inMsg.includes(a)) ?? null;
       };
       const counts = new Map<string, number>();
@@ -209,7 +239,8 @@ export class FinderService {
         if (account && ow !== account.address.toLowerCase()) continue;
         if (o.scope === 'subject') {
           if (!words.every((w) => has(e.subj, w))) continue;
-        } else if (!words.every((w) => has(e.head, w) || has(e.body, w) || has(e.files, w))) continue;
+        } else if (!words.every((w) => has(e.head, w) || has(e.body, w) || has(e.files, w)))
+          continue;
         if (pt.email || pt.words.length) {
           const people = `${peopleText(e.fromName, e.fromAddress, e.to, e.cc)} ${norm(e.person)}`;
           if (!personMatches(pt, people)) continue;
@@ -223,7 +254,8 @@ export class FinderService {
         if (prev !== undefined) {
           const want = (pt.email || pt.words.length) && personMatches(pt, norm(e.person));
           const old = results[prev]!;
-          if (want && !personMatches(pt, norm(old.person ?? ''))) results[prev] = { ...old, id: e.id, person: e.person };
+          if (want && !personMatches(pt, norm(old.person ?? '')))
+            results[prev] = { ...old, id: e.id, person: e.person };
           continue;
         }
         archiveSeen.set(copyKey, results.length);
@@ -249,7 +281,9 @@ export class FinderService {
       }
     }
 
-    results.sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : a.receivedAt > b.receivedAt ? -1 : 0));
+    results.sort((a, b) =>
+      a.receivedAt < b.receivedAt ? 1 : a.receivedAt > b.receivedAt ? -1 : 0,
+    );
     return {
       total: results.length,
       results: results.slice(0, LIMIT),
@@ -267,7 +301,9 @@ export class FinderService {
       take: 300,
     });
     const set = new Set((await this.archive.allowed(userId)) ? this.archive.people() : []);
-    const known = new Set([...set].map((p) => /\(([^)]+@[^)]+)\)/.exec(p)?.[1]?.toLowerCase()).filter(Boolean));
+    const known = new Set(
+      [...set].map((p) => /\(([^)]+@[^)]+)\)/.exec(p)?.[1]?.toLowerCase()).filter(Boolean),
+    );
     for (const r of rows) {
       if (!r.fromAddress || known.has(r.fromAddress.toLowerCase())) continue;
       set.add(r.fromName ? `${r.fromName} (${r.fromAddress})` : r.fromAddress);

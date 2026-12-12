@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "description": "Configurações partilhadas (TypeScript, lint, formatação).",
-  "files": ["typescript"],
+  "files": [
+    "typescript"
+  ],
   "exports": {
     "./typescript/base.json": "./typescript/base.json",
     "./typescript/library.json": "./typescript/library.json",

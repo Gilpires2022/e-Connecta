@@ -7,11 +7,11 @@
 
 Todas as imagens aparecem automaticamente. As imagens remotas são descarregadas pelo servidor do e-Connecta quando o e-mail chega, e não pelo dispositivo do utilizador quando o abre.
 
-| Tipo de imagem | Na receção | Ao abrir o e-mail |
-|---|---|---|
-| **Anexada** | Descarregada, com metadados, MIME, tamanho e SHA-256 registados, miniatura criada e cópia arquivada no OneDrive (`Correio/<conta>/Anexos/`) | Mostrada; pode ser vista, descarregada ou associada a uma tarefa ou projeto |
-| **Incorporada (CID)** | Extraída do MIME e guardada; as referências `cid:` são resolvidas | Mostrada sem servidor externo; arquivada com o `.eml` |
-| **Remota (http/https)** | Descarregada pela tarefa BullMQ `mail.images.fetch` e guardada pelo hash, com o HTML a apontar para `/media/<hash>` | Mostrada logo, sem aviso nem clique, a partir da cópia do e-Connecta |
+| Tipo de imagem          | Na receção                                                                                                                                  | Ao abrir o e-mail                                                           |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| **Anexada**             | Descarregada, com metadados, MIME, tamanho e SHA-256 registados, miniatura criada e cópia arquivada no OneDrive (`Correio/<conta>/Anexos/`) | Mostrada; pode ser vista, descarregada ou associada a uma tarefa ou projeto |
+| **Incorporada (CID)**   | Extraída do MIME e guardada; as referências `cid:` são resolvidas                                                                           | Mostrada sem servidor externo; arquivada com o `.eml`                       |
+| **Remota (http/https)** | Descarregada pela tarefa BullMQ `mail.images.fetch` e guardada pelo hash, com o HTML a apontar para `/media/<hash>`                         | Mostrada logo, sem aviso nem clique, a partir da cópia do e-Connecta        |
 
 ### Exceções (para manter a privacidade sem esconder nada visível)
 
@@ -21,7 +21,7 @@ Todas as imagens aparecem automaticamente. As imagens remotas são descarregadas
 
 ### O que o remetente consegue saber
 
-Quando a imagem é descarregada, quem a pede é o servidor do e-Connecta. O remetente fica a saber que o e-mail *chegou*, mas não quando foi *lido*, nem o IP, a localização ou o dispositivo do utilizador. É o mesmo modelo do proxy de imagens do Gmail.
+Quando a imagem é descarregada, quem a pede é o servidor do e-Connecta. O remetente fica a saber que o e-mail _chegou_, mas não quando foi _lido_, nem o IP, a localização ou o dispositivo do utilizador. É o mesmo modelo do proxy de imagens do Gmail.
 
 ### Tipos aceites
 

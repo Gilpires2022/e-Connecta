@@ -2,12 +2,7 @@ import type { Address } from './types';
 
 /** Texto para pesquisa: minúsculas, sem acentos, espaços simples ("João" encontra "joao" e vice-versa). */
 export function norm(s: string | null | undefined): string {
-  return (s ?? '')
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim();
+  return (s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 /** Cabeçalhos pesquisáveis: assunto, remetente, destinatários e pré-visualização. */
@@ -19,12 +14,19 @@ export function searchHead(m: {
   cc?: Address[];
   snippet?: string | null;
 }): string {
-  const people = [...(m.to ?? []), ...(m.cc ?? [])].map((a) => `${a.name ?? ''} ${a.address}`).join(' ');
-  return norm(`${m.subject ?? ''} ${m.fromName ?? ''} ${m.fromAddress ?? ''} ${people} ${m.snippet ?? ''}`).slice(0, 4000);
+  const people = [...(m.to ?? []), ...(m.cc ?? [])]
+    .map((a) => `${a.name ?? ''} ${a.address}`)
+    .join(' ');
+  return norm(
+    `${m.subject ?? ''} ${m.fromName ?? ''} ${m.fromAddress ?? ''} ${people} ${m.snippet ?? ''}`,
+  ).slice(0, 4000);
 }
 
 /** Corpo pesquisável (sem HTML), limitado para não pesar na base de dados. */
-export function searchBody(html: string | null | undefined, text: string | null | undefined): string {
+export function searchBody(
+  html: string | null | undefined,
+  text: string | null | undefined,
+): string {
   const plain =
     text ??
     (html ?? '')

@@ -4,13 +4,13 @@ Fonte: e-mail automático do cPanel "Client configuration settings for gilberto.
 
 ## Configuração (só ligações seguras)
 
-| Serviço | Servidor | Porta | Segurança | Uso no e-Connecta |
-|---|---|---|---|---|
-| IMAP | mail.biosphere.pt | 993 | SSL/TLS | **Sim**: leitura e sincronização |
-| SMTP | mail.biosphere.pt | 465 | SSL/TLS | **Sim**: envio |
-| POP3 | mail.biosphere.pt | 995 | SSL/TLS | Não (IMAP preserva pastas e estado) |
-| CalDAV | https://mail.biosphere.pt:2080/calendars/gilberto.pires@biosphere.pt/calendar | 2080 | HTTPS | Fase 2 (e-Connecta Calendário) |
-| CardDAV | https://mail.biosphere.pt:2080/addressbooks/gilberto.pires@biosphere.pt/addressbook | 2080 | HTTPS | Fase 2 (e-Connecta Contactos) |
+| Serviço | Servidor                                                                            | Porta | Segurança | Uso no e-Connecta                   |
+| ------- | ----------------------------------------------------------------------------------- | ----- | --------- | ----------------------------------- |
+| IMAP    | mail.biosphere.pt                                                                   | 993   | SSL/TLS   | **Sim**: leitura e sincronização    |
+| SMTP    | mail.biosphere.pt                                                                   | 465   | SSL/TLS   | **Sim**: envio                      |
+| POP3    | mail.biosphere.pt                                                                   | 995   | SSL/TLS   | Não (IMAP preserva pastas e estado) |
+| CalDAV  | https://mail.biosphere.pt:2080/calendars/gilberto.pires@biosphere.pt/calendar       | 2080  | HTTPS     | Fase 2 (e-Connecta Calendário)      |
+| CardDAV | https://mail.biosphere.pt:2080/addressbooks/gilberto.pires@biosphere.pt/addressbook | 2080  | HTTPS     | Fase 2 (e-Connecta Contactos)       |
 
 - Utilizador: o endereço completo `gilberto.pires@biosphere.pt`. Palavra-passe: a da conta de e-mail. Autenticação obrigatória em IMAP, POP3 e SMTP.
 - As variantes sem SSL indicadas no mesmo e-mail (porta 2079, `http://`) **não serão usadas**.

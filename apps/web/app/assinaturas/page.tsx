@@ -41,7 +41,10 @@ function Assinaturas() {
   }, [load]);
 
   async function add() {
-    await api('/signatures', { name: 'Nova assinatura', text: 'Melhores cumprimentos,\n\nGilberto Pires' });
+    await api('/signatures', {
+      name: 'Nova assinatura',
+      text: 'Melhores cumprimentos,\n\nGilberto Pires',
+    });
     await load();
   }
 
@@ -50,8 +53,8 @@ function Assinaturas() {
     <>
       <h1>Assinaturas</h1>
       <p className="lead">
-        Cada conta usa uma assinatura por omissão, mas ao escrever pode escolher outra ou editá-la só para essa
-        mensagem.
+        Cada conta usa uma assinatura por omissão, mas ao escrever pode escolher outra ou editá-la
+        só para essa mensagem.
       </p>
       {notice && <div className={notice.ok ? 'success' : 'error'}>{notice.text}</div>}
       <div className="sig-list">
@@ -120,7 +123,11 @@ function SigEditor({
     if (!f) return;
     const fd = new FormData();
     fd.append('file', f, f.name);
-    const res = await fetch('/api/signatures/images', { method: 'POST', body: fd, credentials: 'same-origin' });
+    const res = await fetch('/api/signatures/images', {
+      method: 'POST',
+      body: fd,
+      credentials: 'same-origin',
+    });
     const data = await res.json();
     if (!res.ok) return onError(data?.message ?? 'Não foi possível carregar a imagem.');
     setImages((list) => [...list, { id: data.id, width: 120 }]);
@@ -143,14 +150,23 @@ function SigEditor({
           <label htmlFor={`n-${sig.id}`}>Nome</label>
           <input id={`n-${sig.id}`} value={name} onChange={(e) => setName(e.target.value)} />
           <label htmlFor={`t-${sig.id}`}>Texto</label>
-          <textarea id={`t-${sig.id}`} rows={8} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea
+            id={`t-${sig.id}`}
+            rows={8}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
 
           <label>Logótipos</label>
           <div className="sig-images">
             {images.map((img, i) => (
               <div key={img.id} className="sig-image">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={`/api/signatures/images/${img.id}`} width={Math.min(img.width, 160)} alt="" />
+                <img
+                  src={`/api/signatures/images/${img.id}`}
+                  width={Math.min(img.width, 160)}
+                  alt=""
+                />
                 <div className="sig-image-ctrl">
                   <span className="muted small">Largura</span>
                   <input
@@ -159,13 +175,27 @@ function SigEditor({
                     max={400}
                     value={img.width}
                     onChange={(e) =>
-                      setImages((l) => l.map((x) => (x.id === img.id ? { ...x, width: Number(e.target.value) } : x)))
+                      setImages((l) =>
+                        l.map((x) =>
+                          x.id === img.id ? { ...x, width: Number(e.target.value) } : x,
+                        ),
+                      )
                     }
                   />
-                  <button type="button" className="secondary" onClick={() => move(i, -1)} aria-label="Mover para a esquerda">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => move(i, -1)}
+                    aria-label="Mover para a esquerda"
+                  >
                     ←
                   </button>
-                  <button type="button" className="secondary" onClick={() => move(i, 1)} aria-label="Mover para a direita">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => move(i, 1)}
+                    aria-label="Mover para a direita"
+                  >
                     →
                   </button>
                   <button
@@ -180,7 +210,12 @@ function SigEditor({
             ))}
             <label className="file-btn">
               + Adicionar imagem
-              <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={addImage} />
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                hidden
+                onChange={addImage}
+              />
             </label>
           </div>
 
@@ -192,7 +227,9 @@ function SigEditor({
                   type="checkbox"
                   checked={using.includes(a.address)}
                   onChange={(e) =>
-                    setUsing((u) => (e.target.checked ? [...u, a.address] : u.filter((x) => x !== a.address)))
+                    setUsing((u) =>
+                      e.target.checked ? [...u, a.address] : u.filter((x) => x !== a.address),
+                    )
                   }
                 />
                 {ACCOUNT_LABEL[a.address] ?? a.address}

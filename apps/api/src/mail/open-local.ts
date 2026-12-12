@@ -25,7 +25,10 @@ export function canOpenLocally(filename: string): boolean {
 }
 
 function safeName(name: string): string {
-  const clean = name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 150);
+  const clean = name
+    .replace(/[<>:"/\\|?*\x00-\x1f]/g, '_')
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+    .slice(0, 150);
   return clean || 'anexo';
 }
 
@@ -45,7 +48,9 @@ async function cleanup() {
 export async function openLocally(filename: string, data: Buffer): Promise<void> {
   if (process.platform !== 'win32') throw new BadRequestException('Só disponível no Windows.');
   if (!canOpenLocally(filename)) {
-    throw new BadRequestException('Este tipo de ficheiro não pode ser aberto daqui. Use "Guardar como…".');
+    throw new BadRequestException(
+      'Este tipo de ficheiro não pode ser aberto daqui. Use "Guardar como…".',
+    );
   }
   void cleanup();
   const dir = join(BASE, randomBytes(6).toString('hex'));

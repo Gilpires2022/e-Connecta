@@ -61,7 +61,10 @@ export class CalendarService {
         let list = this.cache.get(key);
         if (!list || Date.now() - list.at > 60_000) {
           const token = await this.accounts.accessToken(acc);
-          const evs = acc.provider === 'google' ? await googleList(token, from, to) : await graphList(token, from, to);
+          const evs =
+            acc.provider === 'google'
+              ? await googleList(token, from, to)
+              : await graphList(token, from, to);
           list = { at: Date.now(), events: evs };
           this.cache.set(key, list);
         }
@@ -118,7 +121,10 @@ export class CalendarService {
         if (account.provider === 'google') await googleUpdate(token, it.externalId, input);
         else await graphUpdate(token, it.externalId, input);
       } else {
-        const id = account.provider === 'google' ? await googleCreate(token, input) : await graphCreate(token, input);
+        const id =
+          account.provider === 'google'
+            ? await googleCreate(token, input)
+            : await graphCreate(token, input);
         await this.prisma.calendarItem.update({
           where: { id: it.id },
           data: { externalAccountId: account.id, externalId: id },
@@ -127,7 +133,9 @@ export class CalendarService {
       this.invalidate(account.id);
       return null;
     } catch (err) {
-      this.log.warn(`Falha ao copiar para o calendário de ${account.address}: ${(err as Error).message}`);
+      this.log.warn(
+        `Falha ao copiar para o calendário de ${account.address}: ${(err as Error).message}`,
+      );
       return err instanceof CalendarPermissionError
         ? `O Connecta ainda não tem autorização para o calendário de ${account.address}. Use "Ligar de novo".`
         : `Não foi possível guardar no calendário de ${account.address}: ${(err as Error).message}`;
@@ -136,14 +144,18 @@ export class CalendarService {
 
   private async dropExternal(it: CalendarItem) {
     if (!it.externalId || !it.externalAccountId) return;
-    const account = await this.prisma.emailAccount.findUnique({ where: { id: it.externalAccountId } });
+    const account = await this.prisma.emailAccount.findUnique({
+      where: { id: it.externalAccountId },
+    });
     if (!account) return;
     try {
       const token = await this.accounts.accessToken(account);
       if (account.provider === 'google') await googleDelete(token, it.externalId);
       else await graphDelete(token, it.externalId);
     } catch (err) {
-      this.log.warn(`Falha ao apagar do calendário de ${account.address}: ${(err as Error).message}`);
+      this.log.warn(
+        `Falha ao apagar do calendário de ${account.address}: ${(err as Error).message}`,
+      );
     }
     this.invalidate(account.id);
   }
@@ -159,7 +171,8 @@ export class CalendarService {
 
   private parse(body: Record<string, unknown>, partial = false) {
     const out: Partial<CalendarItem> = {};
-    const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : undefined);
+    const str = (v: unknown, max: number) =>
+      typeof v === 'string' ? v.trim().slice(0, max) : undefined;
     if (!partial || body.kind !== undefined) out.kind = body.kind === 'task' ? 'task' : 'event';
     if (!partial || body.title !== undefined) {
       const t = str(body.title, 300);
@@ -183,13 +196,18 @@ export class CalendarService {
     }
     if (body.allDay !== undefined) out.allDay = body.allDay === true;
     if (body.done !== undefined) out.done = body.done === true;
-    if (body.priority !== undefined) out.priority = Math.max(0, Math.min(4, Number(body.priority) || 0));
+    if (body.priority !== undefined)
+      out.priority = Math.max(0, Math.min(4, Number(body.priority) || 0));
     if (body.reminderMinutes !== undefined) {
       const n = Number(body.reminderMinutes);
-      out.reminderMinutes = body.reminderMinutes === null || body.reminderMinutes === '' || Number.isNaN(n) ? null : Math.max(0, Math.min(10080, n));
+      out.reminderMinutes =
+        body.reminderMinutes === null || body.reminderMinutes === '' || Number.isNaN(n)
+          ? null
+          : Math.max(0, Math.min(10080, n));
       out.reminderSentAt = null; // novo lembrete
     }
-    if (out.start && out.end && out.end < out.start) throw new BadRequestException('O fim não pode ser antes do início.');
+    if (out.start && out.end && out.end < out.start)
+      throw new BadRequestException('O fim não pode ser antes do início.');
     return out;
   }
 
@@ -197,10 +215,7 @@ export class CalendarService {
     const items = await this.prisma.calendarItem.findMany({
       where: {
         userId,
-        OR: [
-          { start: { gte: from, lt: to } },
-          { end: { gt: from }, start: { lt: to } },
-        ],
+        OR: [{ start: { gte: from, lt: to } }, { end: { gt: from }, start: { lt: to } }],
       },
       orderBy: [{ allDay: 'desc' }, { start: 'asc' }],
     });
@@ -264,21 +279,29 @@ export class CalendarService {
 
   async update(userId: string, id: string, body: Record<string, unknown>) {
     const before = await this.own(userId, id);
-    const updated = await this.prisma.calendarItem.update({ where: { id }, data: this.parse(body, true) });
+    const updated = await this.prisma.calendarItem.update({
+      where: { id },
+      data: this.parse(body, true),
+    });
     let syncError: string | null = null;
     if (body.syncTo !== undefined) {
       const target = updated.kind === 'event' ? await this.syncTarget(userId, body.syncTo) : null;
       // Mudou de calendário (ou deixou de ter cópia): apaga a cópia antiga.
       if (before.externalId && before.externalAccountId !== target?.id) {
         await this.dropExternal(before);
-        await this.prisma.calendarItem.update({ where: { id }, data: { externalAccountId: null, externalId: null } });
+        await this.prisma.calendarItem.update({
+          where: { id },
+          data: { externalAccountId: null, externalId: null },
+        });
       }
       if (target) {
         const fresh = await this.prisma.calendarItem.findUniqueOrThrow({ where: { id } });
         syncError = await this.pushExternal(fresh, target);
       }
     } else if (updated.externalId && updated.externalAccountId) {
-      const acc = await this.prisma.emailAccount.findUnique({ where: { id: updated.externalAccountId } });
+      const acc = await this.prisma.emailAccount.findUnique({
+        where: { id: updated.externalAccountId },
+      });
       if (acc) syncError = await this.pushExternal(updated, acc);
     }
     return { ...updated, syncError };
@@ -325,10 +348,15 @@ export class CalendarService {
         reminderMinutes: { not: null },
         reminderSentAt: null,
         done: false,
-        start: { gt: new Date(now.getTime() - 24 * 3600_000), lt: new Date(now.getTime() + 7 * 24 * 3600_000) },
+        start: {
+          gt: new Date(now.getTime() - 24 * 3600_000),
+          lt: new Date(now.getTime() + 7 * 24 * 3600_000),
+        },
       },
     });
-    return candidates.filter((c) => c.start.getTime() - (c.reminderMinutes ?? 0) * 60_000 <= now.getTime());
+    return candidates.filter(
+      (c) => c.start.getTime() - (c.reminderMinutes ?? 0) * 60_000 <= now.getTime(),
+    );
   }
 }
 

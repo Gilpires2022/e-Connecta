@@ -50,7 +50,10 @@ function isTracker(src: string, attribs: Record<string, string>): boolean {
   const h = Number.parseInt(attribs.height ?? '', 10);
   if ((w > 0 && w <= 2) || (h > 0 && h <= 2)) return true;
   const style = (attribs.style ?? '').replace(/\s/g, '').toLowerCase();
-  if (/display:none|visibility:hidden|(^|;)width:[01]px|(^|;)height:[01]px|opacity:0(;|$)/.test(style)) return true;
+  if (
+    /display:none|visibility:hidden|(^|;)width:[01]px|(^|;)height:[01]px|opacity:0(;|$)/.test(style)
+  )
+    return true;
   return false;
 }
 
@@ -93,8 +96,26 @@ export function cleanHtml(raw: string, inline: InlineImage[]): CleanResult {
     ],
     allowVulnerableTags: true, // <style>: seguro porque o iframe não corre scripts e a CSP bloqueia pedidos externos.
     allowedAttributes: {
-      '*': ['style', 'align', 'valign', 'width', 'height', 'bgcolor', 'color', 'class', 'dir', 'border',
-        'cellpadding', 'cellspacing', 'colspan', 'rowspan', 'face', 'size', 'title', 'lang'],
+      '*': [
+        'style',
+        'align',
+        'valign',
+        'width',
+        'height',
+        'bgcolor',
+        'color',
+        'class',
+        'dir',
+        'border',
+        'cellpadding',
+        'cellspacing',
+        'colspan',
+        'rowspan',
+        'face',
+        'size',
+        'title',
+        'lang',
+      ],
       a: ['href', 'name', 'target', 'rel'],
       img: ['src', 'alt', 'width', 'height', 'style'],
     },
@@ -110,7 +131,9 @@ export function cleanHtml(raw: string, inline: InlineImage[]): CleanResult {
         const src = (attribs.src ?? '').trim();
         if (/^cid:/i.test(src)) {
           const data = cids.get(src.slice(4).replace(/[<>]/g, '').toLowerCase());
-          return data ? { tagName, attribs: { ...attribs, src: data } } : { tagName: 'span', attribs: {} };
+          return data
+            ? { tagName, attribs: { ...attribs, src: data } }
+            : { tagName: 'span', attribs: {} };
         }
         if (/^https?:\/\//i.test(src)) {
           if (isTracker(src, attribs)) return { tagName: 'span', attribs: {} };
@@ -122,7 +145,11 @@ export function cleanHtml(raw: string, inline: InlineImage[]): CleanResult {
         return { tagName: 'span', attribs: {} };
       },
     },
-    exclusiveFilter: (frame) => frame.tag === 'span' && !frame.text.trim() && Object.keys(frame.attribs).length === 0 && frame.mediaChildren.length === 0,
+    exclusiveFilter: (frame) =>
+      frame.tag === 'span' &&
+      !frame.text.trim() &&
+      Object.keys(frame.attribs).length === 0 &&
+      frame.mediaChildren.length === 0,
   });
 
   return { html, remote: [...remote].map(([hash, url]) => ({ hash, url })) };
@@ -152,8 +179,15 @@ export function snippetOf(html: string | undefined, text: string | undefined): s
 export function cleanComposeHtml(raw: string): { html: string; uploadIds: string[] } {
   const ids = new Set<string>();
   // Estilos que a barra de formatação pode criar (cor, realce, tamanho, letra, alinhamento, recuo).
-  const COLOR = [/^#[0-9a-f]{3,8}$/i, /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\)$/i, /^[a-z]+$/i];
-  const LENGTH = [/^\d{1,3}(\.\d+)?(px|pt|em|rem|%)?$/i, /^(xx?-small|small|medium|large|xx?x?-large|smaller|larger)$/i];
+  const COLOR = [
+    /^#[0-9a-f]{3,8}$/i,
+    /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*[\d.]+\s*)?\)$/i,
+    /^[a-z]+$/i,
+  ];
+  const LENGTH = [
+    /^\d{1,3}(\.\d+)?(px|pt|em|rem|%)?$/i,
+    /^(xx?-small|small|medium|large|xx?x?-large|smaller|larger)$/i,
+  ];
   const BOX = [/^(\d{1,3}(\.\d+)?(px|pt|em)?\s*){1,4}$/i];
   const style: sanitizeHtml.IOptions['allowedStyles'] = {
     '*': {
@@ -174,10 +208,38 @@ export function cleanComposeHtml(raw: string): { html: string; uploadIds: string
     },
   };
   // <font> antigo → <span style="…">
-  const FONT_SIZES: Record<string, string> = { '1': '10px', '2': '12px', '3': '14px', '4': '18px', '5': '24px', '6': '32px', '7': '48px' };
+  const FONT_SIZES: Record<string, string> = {
+    '1': '10px',
+    '2': '12px',
+    '3': '14px',
+    '4': '18px',
+    '5': '24px',
+    '6': '32px',
+    '7': '48px',
+  };
   const html = sanitizeHtml(raw, {
-    allowedTags: ['div', 'p', 'br', 'b', 'strong', 'i', 'em', 'u', 's', 'strike', 'sub', 'sup', 'span', 'font',
-      'ul', 'ol', 'li', 'a', 'img', 'blockquote'],
+    allowedTags: [
+      'div',
+      'p',
+      'br',
+      'b',
+      'strong',
+      'i',
+      'em',
+      'u',
+      's',
+      'strike',
+      'sub',
+      'sup',
+      'span',
+      'font',
+      'ul',
+      'ol',
+      'li',
+      'a',
+      'img',
+      'blockquote',
+    ],
     allowedAttributes: {
       a: ['href'],
       img: ['src', 'width', 'style', 'alt'],
@@ -189,7 +251,8 @@ export function cleanComposeHtml(raw: string): { html: string; uploadIds: string
     transformTags: {
       img: (tagName, attribs): sanitizeHtml.Tag => {
         const id = attribs['data-upload-id'] ?? '';
-        if (!/^[0-9a-f-]{36}$/i.test(id)) return { tagName: 'span', attribs: {} as sanitizeHtml.Attributes };
+        if (!/^[0-9a-f-]{36}$/i.test(id))
+          return { tagName: 'span', attribs: {} as sanitizeHtml.Attributes };
         ids.add(id);
         return {
           tagName,
@@ -201,7 +264,8 @@ export function cleanComposeHtml(raw: string): { html: string; uploadIds: string
         const css: string[] = [];
         if (attribs.color) css.push(`color:${attribs.color}`);
         if (attribs.face) css.push(`font-family:${attribs.face}`);
-        if (attribs.size && FONT_SIZES[attribs.size]) css.push(`font-size:${FONT_SIZES[attribs.size]}`);
+        if (attribs.size && FONT_SIZES[attribs.size])
+          css.push(`font-size:${FONT_SIZES[attribs.size]}`);
         const st = [css.join(';'), attribs.style ?? ''].filter(Boolean).join(';');
         return { tagName: 'span', attribs: (st ? { style: st } : {}) as sanitizeHtml.Attributes };
       },

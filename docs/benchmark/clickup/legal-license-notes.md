@@ -1,10 +1,10 @@
 # ClickUp — Notas legais e de licença
 
-| Campo | Registo |
-|---|---|
-| **Licença do código** | Proprietária (software fechado, Mango Technologies, Inc.) |
-| **Marca** | "ClickUp" e logótipos são marcas; não podem ser copiadas, imitadas ou usadas sem autorização escrita (Termos, §4.9) |
-| **Risco legal/licença** | Baixo para estudo de documentação pública; alto se houver cópia de interface, textos ou acesso automatizado à app |
+| Campo                   | Registo                                                                                                             |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| **Licença do código**   | Proprietária (software fechado, Mango Technologies, Inc.)                                                           |
+| **Marca**               | "ClickUp" e logótipos são marcas; não podem ser copiadas, imitadas ou usadas sem autorização escrita (Termos, §4.9) |
+| **Risco legal/licença** | Baixo para estudo de documentação pública; alto se houver cópia de interface, textos ou acesso automatizado à app   |
 
 ## O que os Termos de Serviço proíbem (resumo, não é parecer jurídico)
 

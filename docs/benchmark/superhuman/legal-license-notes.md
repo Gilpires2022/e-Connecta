@@ -1,8 +1,8 @@
 # Superhuman — Notas legais e de licença
 
-| Campo | Registo |
-|---|---|
-| **Licença** | Produto comercial de código fechado |
+| Campo                   | Registo                                                                    |
+| ----------------------- | -------------------------------------------------------------------------- |
+| **Licença**             | Produto comercial de código fechado                                        |
 | **Risco legal/licença** | Médio se houver cópia de design ou textos; baixo para observação funcional |
 
 ## Feito nesta análise (permitido pela secção 1 (v1.2))

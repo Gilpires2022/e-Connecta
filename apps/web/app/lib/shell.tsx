@@ -96,7 +96,11 @@ function Reminders() {
             new Notification(`e-Connecta: ${it.title}`, {
               body: it.allDay
                 ? when.toLocaleDateString('pt-PT')
-                : when.toLocaleString('pt-PT', { weekday: 'long', hour: '2-digit', minute: '2-digit' }),
+                : when.toLocaleString('pt-PT', {
+                    weekday: 'long',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  }),
             });
           }
         }
@@ -120,11 +124,23 @@ function Reminders() {
         return (
           <div key={it.id} className="reminder">
             <div>
-              <strong>⏰ {it.kind === 'task' ? 'Tarefa' : 'Compromisso'}: {it.title}</strong>
+              <strong>
+                ⏰ {it.kind === 'task' ? 'Tarefa' : 'Compromisso'}: {it.title}
+              </strong>
               <div className="small">
                 {it.allDay
-                  ? when.toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })
-                  : when.toLocaleString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}
+                  ? when.toLocaleDateString('pt-PT', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                    })
+                  : when.toLocaleString('pt-PT', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                 {it.location ? ` · ${it.location}` : ''}
               </div>
             </div>
