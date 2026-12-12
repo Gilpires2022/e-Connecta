@@ -269,6 +269,8 @@ export function Composer({
         }
       })
       .catch((e) => setError((e as Error).message));
+    // Só ao carregar: mudar o prefill não deve repor a conta/assinatura escolhidas.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [original?.accountId]);
 
   function chooseAccount(id: string) {

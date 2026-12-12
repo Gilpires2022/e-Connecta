@@ -177,7 +177,6 @@ export function Finder({
   useEffect(() => {
     const t = setTimeout(() => void run(f), f.q || f.person ? 450 : 50);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [f]);
 
   // Enquanto o arquivo do OneDrive está a ser preparado pela primeira vez, volta a procurar.
