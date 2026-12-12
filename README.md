@@ -47,6 +47,16 @@ pnpm --filter @connecta/desktop tauri icon caminho/para/logo.png
 pnpm dev:desktop
 ```
 
+## Desenvolvimento
+
+```bash
+pnpm format:check   # verifica a formatação (Prettier)
+pnpm lint           # ESLint
+pnpm test           # testes (Vitest)
+```
+
+Ao correr `pnpm install`, o Husky ativa um hook de pré-commit que corre o lint-staged (ESLint e Prettier nos ficheiros alterados). O CI repete estas verificações em cada push e o Dependabot propõe atualizações de dependências todas as semanas.
+
 ## Aviso: OneDrive
 
 Esta pasta está dentro do OneDrive. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros e tornam a sincronização muito lenta (e podem causar bloqueios de ficheiros durante o build). Estão no `.gitignore`, mas o OneDrive ignora o `.gitignore`. Opções:
