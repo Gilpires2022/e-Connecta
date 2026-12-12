@@ -290,6 +290,23 @@ export class CalendarService {
     await this.prisma.calendarItem.delete({ where: { id } });
   }
 
+  async byEmail(userId: string, emailMessageId: string) {
+    if (!/^[0-9a-f-]{36}$/i.test(emailMessageId)) return [];
+    return this.prisma.calendarItem.findMany({
+      where: { userId, emailMessageId },
+      orderBy: [{ done: 'asc' }, { start: 'asc' }],
+    });
+  }
+
+  async openTaskEmails(userId: string): Promise<string[]> {
+    const rows = await this.prisma.calendarItem.findMany({
+      where: { userId, kind: 'task', done: false, emailMessageId: { not: null } },
+      select: { emailMessageId: true },
+      distinct: ['emailMessageId'],
+    });
+    return rows.map((r) => r.emailMessageId!);
+  }
+
   /** O utilizador viu o lembrete e carregou em OK. */
   async dismissReminder(userId: string, id: string) {
     await this.own(userId, id);

@@ -21,6 +21,18 @@ export class CalendarController {
     return this.cal.list(req.user.id, f, t);
   }
 
+  /** Tarefas e compromissos criados a partir de um e-mail. */
+  @Get('by-email/:id')
+  byEmail(@Req() req: AuthedRequest, @Param('id') id: string) {
+    return this.cal.byEmail(req.user.id, id);
+  }
+
+  /** E-mails que têm tarefas por fazer (para mostrar ✅ na lista). */
+  @Get('tasks/emails')
+  openTaskEmails(@Req() req: AuthedRequest) {
+    return this.cal.openTaskEmails(req.user.id);
+  }
+
   @Get('reminders/due')
   reminders(@Req() req: AuthedRequest) {
     return this.cal.dueReminders(req.user.id);
