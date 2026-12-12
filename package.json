@@ -22,7 +22,8 @@
     "db:migrate": "pnpm --filter @connecta/api db:deploy",
     "chaves": "node scripts/configurar-chaves.mjs",
     "dev:all": "pnpm -r --parallel --if-present dev",
-    "verificar": "node scripts/verificar-ambiente.mjs"
+    "verificar": "node scripts/verificar-ambiente.mjs",
+    "prepare": "husky"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -30,6 +31,8 @@
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.15.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "prettier": "^3.6.2",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.75.0"
