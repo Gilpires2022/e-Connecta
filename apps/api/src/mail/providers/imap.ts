@@ -286,7 +286,7 @@ export class ImapProvider implements MailProvider {
     try {
       await transport.sendMail(mail);
     } catch (err) {
-      throw new Error(`SMTP: ${explainMailError(err, this.s.smtpHost)}`);
+      throw new Error(`SMTP: ${explainMailError(err, this.s.smtpHost)}`, { cause: err });
     } finally {
       transport.close();
     }

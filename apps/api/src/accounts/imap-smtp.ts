@@ -81,7 +81,7 @@ export async function testImap(input: ImapSmtpInput): Promise<void> {
     await client.connect();
     await client.status('INBOX', { messages: true });
   } catch (err) {
-    throw new Error(`IMAP: ${explainMailError(err, input.imapHost)}`);
+    throw new Error(`IMAP: ${explainMailError(err, input.imapHost)}`, { cause: err });
   } finally {
     await client.logout().catch(() => undefined);
   }
@@ -101,7 +101,7 @@ export async function testSmtp(input: ImapSmtpInput): Promise<void> {
   try {
     await transport.verify();
   } catch (err) {
-    throw new Error(`SMTP: ${explainMailError(err, input.smtpHost)}`);
+    throw new Error(`SMTP: ${explainMailError(err, input.smtpHost)}`, { cause: err });
   } finally {
     transport.close();
   }

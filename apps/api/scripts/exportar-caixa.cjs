@@ -25,7 +25,10 @@ const MANIFESTO = '_exportacao-connecta.jsonl';
 const [, , modo, ...resto] = process.argv;
 const args = {};
 for (let i = 0; i < resto.length; i++) {
-  if (resto[i].startsWith('--')) args[resto[i].slice(2)] = resto[i + 1], i++;
+  if (resto[i].startsWith('--')) {
+    args[resto[i].slice(2)] = resto[i + 1];
+    i++;
+  }
 }
 if (!['contar', 'exportar', 'conferir', 'apagar', 'sugerir'].includes(modo) || !args.conta) {
   console.error('Uso: node scripts/exportar-caixa.cjs <contar|exportar|conferir> --conta <endereço> [--destino <pasta>]');

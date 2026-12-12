@@ -8,7 +8,7 @@
 //   node scripts/importar-antigos.cjs --destino "<MENSAGENS E-MAIL>" --origem "<pasta ou ficheiro>" [--origem ...] [--aplicar]
 // Sem --aplicar só conta (não escreve nada). Para ler .pst é preciso o pacote pst-extractor
 // (indicar a pasta onde está instalado com --pstlib <pasta>/node_modules).
-const { resolve, join, dirname, basename, extname, sep } = require('node:path');
+const { resolve, join, dirname, basename, extname } = require('node:path');
 const fs = require('node:fs');
 const { createHash } = require('node:crypto');
 require('dotenv').config({ path: resolve(__dirname, '../../../.env'), quiet: true });
