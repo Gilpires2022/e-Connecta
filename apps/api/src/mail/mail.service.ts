@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   BadRequestException,
   Injectable,
@@ -477,6 +478,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
       (tag, hash: string) => (have.has(hash) ? tag : ''),
     );
 
+    // Imagens embutidas (base64) passam para a RemoteImage: o corpo fica leve.
+    html = await this.inlineBase64Images(html);
+
     return this.prisma.emailMessage.update({
       where: { id: m.id },
       data: {
@@ -491,6 +495,38 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
         ...(body.references ? { references: body.references } : {}),
       },
     });
+  }
+
+  /** Troca imagens `data:image/...;base64,...` por referências à RemoteImage (deduplicadas por hash). */
+  private async inlineBase64Images(html: string): Promise<string> {
+    const re = /data:(image\/[a-zA-Z+.-]+);base64,([A-Za-z0-9+/=\s]+)/g;
+    const found = new Map<string, string>(); // texto original -> hash
+    for (const m of html.matchAll(re)) {
+      const full = m[0];
+      if (found.has(full)) continue;
+      const data = Buffer.from(m[2]!.replace(/\s/g, ''), 'base64');
+      if (!data.length) continue;
+      const hash = createHash('sha256').update(data).digest('hex').slice(0, 40);
+      try {
+        await this.prisma.remoteImage.upsert({
+          where: { urlHash: hash },
+          create: {
+            urlHash: hash,
+            url: `embedded:${hash}`,
+            contentType: m[1]!,
+            data: new Uint8Array(data),
+          },
+          update: {},
+        });
+        found.set(full, hash);
+      } catch {
+        // Se falhar, a imagem fica como estava; o corpo da mensagem não se perde.
+      }
+    }
+    for (const [full, hash] of found) {
+      html = html.split(full).join(`__CONNECTA_IMG__/${hash}`);
+    }
+    return html;
   }
 
   async get(userId: string, id: string) {
