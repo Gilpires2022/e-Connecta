@@ -13,8 +13,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { open } from '../vault/vault';
 import { cleanComposeHtml, cleanHtml, composeHtmlToText, snippetOf, textToHtml } from './html';
 import { downloadImage } from './images';
-import { searchBody, searchHead, terms } from './search';
+import { searchBody, terms } from './search';
 import { buildZip } from './zip';
+import { applyDelta, pruneFolder, upsertMessages } from './message-store';
+import { isDeltaProvider, type DeltaProvider } from './providers/delta';
+import { SyncStateService } from './queue/sync-state.service';
+import { FULL_KEY, HISTORY_KEY, needsFullSync } from './sync-policy';
 import { isNetworkError, networkMessage, resetNetwork } from './network';
 import { GmailProvider } from './providers/gmail';
 import { GraphProvider } from './providers/graph';
@@ -87,6 +91,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     private readonly prisma: PrismaService,
     private readonly accounts: AccountsService,
     private readonly signatures: SignaturesService,
+    private readonly syncState: SyncStateService,
   ) {}
 
   private heartbeat?: NodeJS.Timeout;
@@ -178,23 +183,9 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   private async doSync(account: EmailAccount): Promise<void> {
     try {
       await this.withProvider(account, async (p) => {
-        for (const folder of FOLDERS) {
-          let fresh: SyncedMessage[];
-          try {
-            fresh = await p.listFolder(
-              folder,
-              folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT,
-            );
-          } catch (err) {
-            // A caixa de entrada é essencial; nas outras pastas um erro não pára a conta inteira.
-            if (folder === 'inbox' || isNetworkError(err)) throw err;
-            this.log.warn(
-              `Pasta ${folder} de ${account.address} não sincronizada: ${(err as Error).message}`,
-            );
-            continue;
-          }
-          await this.store(account, folder, fresh);
-        }
+        // Gmail: só o que mudou desde a última vez. Sem marca válida, lê a caixa toda.
+        if (isDeltaProvider(p) && (await this.syncDelta(account, p))) return;
+        await this.syncFull(account, p);
       });
       await this.prisma.emailAccount.update({
         where: { id: account.id },
@@ -232,64 +223,61 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** Guarda as mensagens de uma pasta e tira as que já lá não estão (movidas/apagadas noutro sítio). */
-  private async store(account: EmailAccount, folder: Folder, fresh: SyncedMessage[]) {
-    const ids = new Set(fresh.map((m) => m.providerId));
-    for (const m of fresh) {
-      const data = {
-        threadId: m.threadId ?? null,
-        fromName: m.fromName ?? null,
-        fromAddress: m.fromAddress ?? null,
-        toList: m.to as unknown as Prisma.InputJsonValue,
-        ccList: m.cc as unknown as Prisma.InputJsonValue,
-        subject: m.subject,
-        receivedAt: m.receivedAt,
-        isRead: m.isRead,
-        isStarred: m.isStarred,
-        messageIdHeader: m.messageIdHeader ?? null,
-        searchHead: searchHead({
-          subject: m.subject,
-          fromName: m.fromName,
-          fromAddress: m.fromAddress,
-          to: m.to,
-          cc: m.cc,
-          snippet: m.snippet,
-        }),
-      };
-      await this.prisma.emailMessage.upsert({
-        where: {
-          accountId_folder_providerId: { accountId: account.id, folder, providerId: m.providerId },
-        },
-        create: {
-          accountId: account.id,
-          folder,
-          providerId: m.providerId,
-          ...data,
-          snippet: m.snippet,
-          hasAttachments: m.hasAttachments,
-          references: m.references ?? null,
-        },
-        // Não apagar o snippet/anexos que já foram calculados ao abrir a mensagem.
-        update: {
-          ...data,
-          ...(m.snippet ? { snippet: m.snippet } : {}),
-          ...(m.hasAttachments ? { hasAttachments: true } : {}),
-        },
-      });
+  /** Gmail: aplica só o que mudou. Devolve false se for preciso uma sincronização completa. */
+  private async syncDelta(
+    account: EmailAccount,
+    p: MailProvider & DeltaProvider,
+  ): Promise<boolean> {
+    const [mark, full] = await Promise.all([
+      this.syncState.get(account.id, HISTORY_KEY),
+      this.syncState.get(account.id, FULL_KEY),
+    ]);
+    if (
+      !mark?.historyId ||
+      needsFullSync({ historyId: mark.historyId, lastFullAt: full?.updatedAt }, new Date())
+    ) {
+      return false;
     }
-    if (fresh.length) {
-      const oldest = fresh.reduce(
-        (d, m) => (m.receivedAt < d ? m.receivedAt : d),
-        fresh[0]!.receivedAt,
-      );
-      const stale = await this.prisma.emailMessage.findMany({
-        where: { accountId: account.id, folder, receivedAt: { gte: oldest } },
-        select: { id: true, providerId: true },
-      });
-      const gone = stale.filter((x) => !ids.has(x.providerId)).map((x) => x.id);
-      if (gone.length) await this.prisma.emailMessage.deleteMany({ where: { id: { in: gone } } });
-    } else {
-      await this.prisma.emailMessage.deleteMany({ where: { accountId: account.id, folder } });
+    const r = await p.readDelta(mark.historyId);
+    if (!r.ok) {
+      this.log.log(`${account.address}: histórico (${r.reason}); a fazer sincronização completa.`);
+      return false;
+    }
+    const n = await applyDelta(this.prisma, account.id, r);
+    // A marca só avança depois de aplicar com sucesso: um erro repete o mesmo delta (é idempotente).
+    await this.syncState.save(account.id, HISTORY_KEY, { historyId: r.historyId });
+    if (n.upserted || n.removed) {
+      this.log.log(`${account.address}: ${n.upserted} alteradas, ${n.removed} apagadas.`);
+    }
+    return true;
+  }
+
+  /** Lê as pastas todas e tira o que já lá não está. No Gmail, guarda as marcas do delta. */
+  private async syncFull(account: EmailAccount, p: MailProvider): Promise<void> {
+    // Ler ANTES de listar: o que mudar durante a listagem volta no delta seguinte.
+    const startId = isDeltaProvider(p) ? await p.currentHistoryId() : null;
+    let complete = true;
+    for (const folder of FOLDERS) {
+      let fresh: SyncedMessage[];
+      try {
+        fresh = await p.listFolder(folder, folder === 'inbox' ? SYNC_LIMIT : OTHER_FOLDER_LIMIT);
+      } catch (err) {
+        // A caixa de entrada é essencial; nas outras pastas um erro não pára a conta inteira.
+        if (folder === 'inbox' || isNetworkError(err)) throw err;
+        this.log.warn(
+          `Pasta ${folder} de ${account.address} não sincronizada: ${(err as Error).message}`,
+        );
+        complete = false;
+        continue;
+      }
+      await upsertMessages(this.prisma, account.id, folder, fresh);
+      await pruneFolder(this.prisma, account.id, folder, fresh);
+    }
+    // Com uma pasta por ler, não se marca: a próxima volta repete a completa.
+    if (startId && complete) {
+      await this.syncState.clear(account.id);
+      await this.syncState.save(account.id, HISTORY_KEY, { historyId: startId });
+      await this.syncState.save(account.id, FULL_KEY, { historyId: startId });
     }
   }
 
