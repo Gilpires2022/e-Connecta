@@ -17,6 +17,7 @@ import { searchBody, terms } from './search';
 import { buildZip } from './zip';
 import { applyDelta, pruneFolder, upsertMessages } from './message-store';
 import { isDeltaProvider, type DeltaProvider } from './providers/delta';
+import { SyncQueueService } from './queue/sync-queue.service';
 import { SyncStateService } from './queue/sync-state.service';
 import { FULL_KEY, HISTORY_KEY, needsFullSync } from './sync-policy';
 import { isNetworkError, networkMessage, resetNetwork } from './network';
@@ -40,6 +41,10 @@ import {
 const SYNC_LIMIT = 150;
 /** De quanto em quanto tempo sincronizar sozinho. */
 const SYNC_EVERY_MS = 3 * 60 * 1000;
+/** De quanto em quanto tempo confirmar que todas as contas (incluindo as novas) têm agendamento. */
+const RECONCILE_EVERY_MS = 10 * 60 * 1000;
+/** Se o Redis não responder neste tempo, sincroniza-se diretamente. */
+const QUEUE_TIMEOUT_MS = 3000;
 /** Quantas mensagens novas descarregar logo (corpo e imagens) em cada sincronização. */
 const PREFETCH_PER_SYNC = 25;
 /** Quantas mensagens sincronizar nas outras pastas (enviados, lixo eletrónico, eliminados). */
@@ -92,6 +97,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     private readonly accounts: AccountsService,
     private readonly signatures: SignaturesService,
     private readonly syncState: SyncStateService,
+    private readonly queue: SyncQueueService,
   ) {}
 
   private heartbeat?: NodeJS.Timeout;
@@ -99,9 +105,10 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     resetNetwork();
-    // Primeira sincronização pouco depois de arrancar e depois de 3 em 3 minutos.
-    setTimeout(() => void this.syncAll(), 5000);
-    this.timer = setInterval(() => void this.syncAll(), SYNC_EVERY_MS);
+    // O worker sincroniza uma conta de cada vez; os agendamentos (3 em 3 minutos) ficam no Redis.
+    this.queue.start((job) => this.runJob(job.accountId));
+    setTimeout(() => void this.scheduleAll(true), 5000);
+    this.timer = setInterval(() => void this.scheduleAll(false), RECONCILE_EVERY_MS);
 
     // Deteta quando o PC acorda (o relógio "salta"): renova a rede e sincroniza logo.
     let last = Date.now();
@@ -129,8 +136,68 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     if (this.retry) clearTimeout(this.retry);
     this.retry = setTimeout(() => {
       this.retry = undefined;
-      void this.syncAll();
+      void this.enqueueAll().catch(() => undefined);
     }, ms);
+  }
+
+  // ---------- Fila (BullMQ) ----------
+
+  /** Corre no worker: sincroniza uma conta. Se a conta já não existe, retira o agendamento. */
+  private async runJob(accountId: string): Promise<void> {
+    const account = await this.prisma.emailAccount.findUnique({ where: { id: accountId } });
+    if (!account) {
+      await this.queue.unschedule(accountId).catch(() => undefined);
+      return;
+    }
+    await this.syncAccount(account);
+  }
+
+  /** Garante um agendamento por conta; com syncNow, pede também uma sincronização imediata. */
+  private async scheduleAll(syncNow: boolean): Promise<void> {
+    try {
+      const list = await this.prisma.emailAccount.findMany({ select: { id: true } });
+      await this.withTimeout(
+        Promise.all(
+          list.map(async (a) => {
+            await this.queue.schedule(a.id, SYNC_EVERY_MS);
+            if (syncNow) await this.queue.enqueue(a.id, 'agendado');
+          }),
+        ),
+      );
+    } catch (err) {
+      this.log.warn(`Fila indisponível (${(err as Error).message}). A sincronizar diretamente.`);
+      void this.syncAll().catch(() => undefined);
+    }
+  }
+
+  private async enqueueAll(): Promise<void> {
+    const list = await this.prisma.emailAccount.findMany({ select: { id: true } });
+    await Promise.all(list.map((a) => this.enqueue(a.id)));
+  }
+
+  /** Pede a sincronização pela fila; sem Redis, sincroniza diretamente. Nunca lança erro. */
+  private async enqueue(accountId: string): Promise<void> {
+    try {
+      await this.withTimeout(this.queue.enqueue(accountId, 'manual'));
+    } catch (err) {
+      this.log.warn(`Fila indisponível (${(err as Error).message}). A sincronizar diretamente.`);
+      try {
+        const account = await this.prisma.emailAccount.findUnique({ where: { id: accountId } });
+        if (account) await this.syncAccount(account);
+      } catch {
+        // O estado da conta já fica registado dentro de doSync.
+      }
+    }
+  }
+
+  private withTimeout<T>(p: Promise<T>): Promise<T> {
+    let t: NodeJS.Timeout | undefined;
+    return Promise.race([
+      p,
+      new Promise<never>((_, reject) => {
+        t = setTimeout(() => reject(new Error('o Redis não respondeu')), QUEUE_TIMEOUT_MS);
+      }),
+    ]).finally(() => clearTimeout(t));
   }
 
   // ---------- Fornecedores ----------
@@ -971,7 +1038,7 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     const old = input.replace as { providerId?: unknown } | undefined;
     if (old?.providerId !== providerId) await this.discardDraft(userId, old);
     // Atualiza a pasta Rascunhos no e-Connecta.
-    void this.syncAccount(account);
+    void this.enqueue(account.id);
     return { accountId: account.id, providerId };
   }
 
