@@ -37,7 +37,7 @@ cp .env.example .env          # preencher localmente; o .env nunca é versionado
 pnpm install
 pnpm --filter "./packages/**" build
 pnpm dev:api                  # http://localhost:4000/health
-pnpm dev:web                  # http://localhost:3000
+pnpm dev:web                  # http://localhost:3300
 ```
 
 Desktop: na primeira vez, gerar os ícones a partir de uma imagem PNG quadrada e depois arrancar.
