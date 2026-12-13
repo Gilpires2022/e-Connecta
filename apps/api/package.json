@@ -12,7 +12,8 @@
     "db:generate": "prisma generate",
     "db:studio": "node scripts/prisma.cjs studio",
     "postinstall": "prisma generate",
-    "chaves:rodar": "tsx --env-file=../../.env scripts/rodar-chaves.ts"
+    "chaves:rodar": "tsx --env-file=../../.env scripts/rodar-chaves.ts",
+    "test": "tsx --test src/**/*.spec.ts"
   },
   "dependencies": {
     "@connecta/integrations": "workspace:*",
