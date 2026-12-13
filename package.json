@@ -24,7 +24,8 @@
     "dev:all": "pnpm -r --parallel --if-present dev",
     "verificar": "node scripts/verificar-ambiente.mjs",
     "prepare": "husky",
-    "backup": "node scripts/backup-db.mjs"
+    "backup": "node scripts/backup-db.mjs",
+    "backup:testar": "node scripts/backup-testar.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
