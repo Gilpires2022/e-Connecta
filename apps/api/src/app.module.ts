@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AccountsModule } from './accounts/accounts.module';
+import { AuditModule } from './audit/audit.module';
 import { AuthModule } from './auth/auth.module';
 import { CalendarModule } from './calendar/calendar.module';
 import { MailModule } from './mail/mail.module';
@@ -21,6 +22,7 @@ import { PrismaModule } from './prisma/prisma.service';
       },
     }),
     PrismaModule,
+    AuditModule,
     AuthModule,
     AccountsModule,
     MailModule,
