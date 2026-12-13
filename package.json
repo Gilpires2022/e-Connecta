@@ -23,7 +23,8 @@
     "chaves": "node scripts/configurar-chaves.mjs",
     "dev:all": "pnpm -r --parallel --if-present dev",
     "verificar": "node scripts/verificar-ambiente.mjs",
-    "prepare": "husky"
+    "prepare": "husky",
+    "backup": "node scripts/backup-db.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
