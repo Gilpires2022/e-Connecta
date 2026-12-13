@@ -11,6 +11,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AuthGuard } from './auth.guard';
 import { AuthService, PublicUser } from './auth.service';
@@ -38,6 +39,7 @@ export class AuthController {
     return { needsSetup: await this.auth.needsSetup(), user };
   }
 
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('setup')
   async setup(
     @Body() body: Record<string, unknown>,
@@ -54,6 +56,7 @@ export class AuthController {
     return { user };
   }
 
+  @Throttle({ default: { limit: 20, ttl: 60_000 } })
   @Post('login')
   @HttpCode(200)
   async login(
