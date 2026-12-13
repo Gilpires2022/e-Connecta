@@ -11,7 +11,8 @@
     "db:deploy": "node scripts/prisma.cjs migrate deploy",
     "db:generate": "prisma generate",
     "db:studio": "node scripts/prisma.cjs studio",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "chaves:rodar": "tsx --env-file=../../.env scripts/rodar-chaves.ts"
   },
   "dependencies": {
     "@connecta/integrations": "workspace:*",
@@ -46,6 +47,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/sanitize-html": "^2.16.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3"
   }
 }
