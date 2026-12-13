@@ -57,14 +57,13 @@ pnpm test           # testes (Vitest)
 
 Ao correr `pnpm install`, o Husky ativa um hook de pré-commit que corre o lint-staged (ESLint e Prettier nos ficheiros alterados). O CI repete estas verificações em cada push e o Dependabot propõe atualizações de dependências todas as semanas.
 
-## Aviso: OneDrive
+## Onde guardar o projeto
 
-Não corra o projeto a partir do OneDrive. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros, e o OneDrive ignora o `.gitignore`. O resultado é sincronização lenta, ficheiros bloqueados durante o build e risco de corromper a base de dados.
+O repositório deve ficar **fora do OneDrive**, por exemplo em `C:\dev\connecta`. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros, e o OneDrive ignora o `.gitignore`: a sincronização fica lenta e pode bloquear ficheiros durante o build.
 
-- Local de trabalho: `C:\dev\connecta`.
-- Cópia de segurança do código: GitHub.
-- Para instalar noutro computador, seguir o guia COMO INSTALAR.
-- O OneDrive só serve para o arquivo `.eml` (`CONNECTA_ARCHIVE_DIR`), nunca para o código.
+O GitHub é a cópia de segurança do código. O OneDrive serve apenas para cópias datadas da pasta (sem `node_modules`) e para guardar os backups da base de dados, cifrados. O arquivo `.eml` (`CONNECTA_ARCHIVE_DIR`) também pode ficar no OneDrive.
+
+Para instalar noutro computador, siga o guia COMO INSTALAR.
 
 ## Segurança
 
