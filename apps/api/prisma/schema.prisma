@@ -219,3 +219,17 @@ model AuditLog {
   @@index([createdAt])
   @@index([userId, createdAt])
 }
+
+/// Marca de progresso da sincronização incremental, por conta e pasta.
+model SyncState {
+  id          String   @id @default(cuid())
+  accountId   String
+  folder      String
+  historyId   String?
+  deltaLink   String?
+  uidValidity String?
+  uidNext     Int?
+  updatedAt   DateTime @updatedAt
+
+  @@unique([accountId, folder])
+}

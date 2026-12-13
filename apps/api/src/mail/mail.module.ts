@@ -13,6 +13,8 @@ import {
 import { QuotaService } from './quota.service';
 import { SignaturesService } from './signatures.service';
 import { MailService } from './mail.service';
+import { SyncQueueService } from './queue/sync-queue.service';
+import { SyncStateService } from './queue/sync-state.service';
 
 @Module({
   imports: [AuthModule, AccountsModule],
@@ -23,6 +25,14 @@ import { MailService } from './mail.service';
     MailImageController,
     SignaturesController,
   ],
-  providers: [MailService, SignaturesService, ArchiveService, FinderService, QuotaService],
+  providers: [
+    MailService,
+    SignaturesService,
+    ArchiveService,
+    FinderService,
+    QuotaService,
+    SyncQueueService,
+    SyncStateService,
+  ],
 })
 export class MailModule {}
