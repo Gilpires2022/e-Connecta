@@ -203,3 +203,19 @@ model CalendarItem {
 
   @@index([userId, start])
 }
+
+/// Registo de auditoria: quem fez o que e quando. Nunca guarda palavras-passe, tokens nem conteudo de e-mails.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  createdAt DateTime @default(now())
+  /// Sem relacao com User: o registo sobrevive se o utilizador for apagado.
+  userId    String?  @db.Uuid
+  action    String
+  ok        Boolean  @default(true)
+  ip        String?
+  userAgent String?
+  detail    String?
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+}

@@ -11,6 +11,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+import { RedactingLogger } from './audit/redacting-logger';
 
 // Origens do desktop (Tauri 2) em Windows e macOS/Linux.
 const TAURI_ORIGINS = ['tauri://localhost', 'http://tauri.localhost', 'https://tauri.localhost'];
@@ -25,7 +26,9 @@ function allowedOrigins(): string[] {
 }
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: new RedactingLogger(),
+  });
 
   // Atrás de um proxy (Nginx, Caddy, Cloudflare), defina TRUST_PROXY=1 para o req.ip ser o do cliente.
   if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY));

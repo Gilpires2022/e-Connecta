@@ -11,6 +11,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { AuditService } from '../audit/audit.service';
 import { AuthGuard } from '../auth/auth.guard';
 import type { PublicUser } from '../auth/auth.service';
 import { AccountsService } from './accounts.service';
@@ -24,7 +25,10 @@ function webUrl(path: string): string {
 
 @Controller()
 export class AccountsController {
-  constructor(private readonly accounts: AccountsService) {}
+  constructor(
+    private readonly accounts: AccountsService,
+    private readonly audit: AuditService,
+  ) {}
 
   @Get('accounts')
   @UseGuards(AuthGuard)
@@ -38,7 +42,9 @@ export class AccountsController {
   @Post('accounts/imap')
   @UseGuards(AuthGuard)
   async connectImap(@Req() req: AuthedRequest, @Body() body: Record<string, unknown>) {
-    return { account: await this.accounts.connectImap(req.user.id, body ?? {}) };
+    const account = await this.accounts.connectImap(req.user.id, body ?? {});
+    void this.audit.record({ action: 'conta.ligar', userId: req.user.id, req, detail: 'imap' });
+    return { account };
   }
 
   @Post('accounts/:id/test')
@@ -51,6 +57,7 @@ export class AccountsController {
   @UseGuards(AuthGuard)
   async remove(@Req() req: AuthedRequest, @Param('id') id: string) {
     await this.accounts.remove(req.user.id, id);
+    void this.audit.record({ action: 'conta.desligar', userId: req.user.id, req, detail: id });
     return { ok: true };
   }
 
@@ -92,6 +99,11 @@ export class AccountsController {
     }
     try {
       const account = await this.accounts.finishOAuth(provider, state, code);
+      void this.audit.record({
+        action: 'conta.ligar',
+        req,
+        detail: `${provider}:${account.address}`,
+      });
       res.redirect(webUrl('/contas?ligada=' + encodeURIComponent(account.address)));
     } catch (err) {
       res.redirect(webUrl('/contas?erro=' + encodeURIComponent((err as Error).message)));
