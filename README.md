@@ -37,7 +37,7 @@ cp .env.example .env          # preencher localmente; o .env nunca é versionado
 pnpm install
 pnpm --filter "./packages/**" build
 pnpm dev:api                  # http://localhost:4000/health
-pnpm dev:web                  # http://localhost:3000
+pnpm dev:web                  # http://localhost:3300
 ```
 
 Desktop: na primeira vez, gerar os ícones a partir de uma imagem PNG quadrada e depois arrancar.
@@ -59,10 +59,12 @@ Ao correr `pnpm install`, o Husky ativa um hook de pré-commit que corre o lint-
 
 ## Aviso: OneDrive
 
-Esta pasta está dentro do OneDrive. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros e tornam a sincronização muito lenta (e podem causar bloqueios de ficheiros durante o build). Estão no `.gitignore`, mas o OneDrive ignora o `.gitignore`. Opções:
+Não corra o projeto a partir do OneDrive. O `node_modules`, as saídas de build e o `target/` do Rust têm dezenas de milhares de ficheiros, e o OneDrive ignora o `.gitignore`. O resultado é sincronização lenta, ficheiros bloqueados durante o build e risco de corromper a base de dados.
 
-1. Mover o repositório para fora do OneDrive (por exemplo `C:\dev\connecta`) e usar o GitHub como cópia de segurança. É a opção recomendada.
-2. Manter aqui e excluir essas pastas da sincronização nas definições do OneDrive.
+- Local de trabalho: `C:\dev\connecta`.
+- Cópia de segurança do código: GitHub.
+- Para instalar noutro computador, seguir o guia COMO INSTALAR.
+- O OneDrive só serve para o arquivo `.eml` (`CONNECTA_ARCHIVE_DIR`), nunca para o código.
 
 ## Segurança
 
