@@ -70,8 +70,13 @@ export class AccountsService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
-    const { count } = await this.prisma.emailAccount.deleteMany({ where: { id, userId } });
-    if (!count) throw new NotFoundException('Conta não encontrada.');
+    // As marcas de sincronização não têm relação no Prisma (sem cascade): apagam-se aqui,
+    // na mesma transação, e só depois de confirmar que a conta é do utilizador.
+    await this.prisma.$transaction(async (tx) => {
+      const { count } = await tx.emailAccount.deleteMany({ where: { id, userId } });
+      if (!count) throw new NotFoundException('Conta não encontrada.');
+      await tx.syncState.deleteMany({ where: { accountId: id } });
+    });
   }
 
   // ---------- IMAP/SMTP ----------
