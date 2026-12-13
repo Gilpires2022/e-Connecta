@@ -22,7 +22,7 @@ function keyFor(version: number): Buffer {
 }
 
 export function activeVersion(): number {
-  const v = Number(process.env.CREDENTIALS_ACTIVE_KEY_VERSION ?? 1);
+  const v = Number(process.env.CREDENTIALS_ACTIVE_KEY_VERSION || 1);
   if (!Number.isInteger(v) || v < 1) {
     throw new Error('CREDENTIALS_ACTIVE_KEY_VERSION inválida (use um inteiro >= 1).');
   }
